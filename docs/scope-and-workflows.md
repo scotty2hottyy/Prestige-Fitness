@@ -84,7 +84,7 @@ There are **10 proposed core tables**; final attributes, referential rules, and 
 1. Primary account holder views their subscription and requests upgrade, downgrade or cancellation.
 2. Request is stored as **pending**; subscription is unchanged.
 3. Staff reviews, approves or rejects; decision and reviewer are recorded.
-4. Approved change applies under the agreed effective-date/proration policy; rejected request leaves subscription unchanged.
+4. Approved upgrade or downgrade is scheduled for the **next billing date**, without prorating; the current plan and price remain effective until then. Rejected requests leave the subscription unchanged. Cancellation timing is decided separately.
 5. Other family members cannot submit subscription changes.
 
 ### E. Check-in
@@ -106,7 +106,7 @@ These are distinct concepts: an active member profile may have an expired subscr
 ## 7. Policy questions for group approval (not yet decided)
 1. **Commission amounts and reversals:** specific one-time amounts per plan and handling refunds/cancellations. **Decided:** commissions are earned only after the first successful subscription payment, not at signup.
 2. **Overdue check-in policy — decided:** allow a **7-day grace period after the invoice due date**. If an overdue balance remains after that period, deny check-in until resolved. Whether staff may override denial remains undecided.
-3. **Upgrade/downgrade timing:** immediate vs next billing date and whether prorated charges are required.
+3. **Upgrade/downgrade timing — decided:** approved changes take effect on the **next billing date**, with **no prorated charges**. Until then, the existing plan, pricing, and access remain in effect.
 4. **Subscription cancellation:** stop automatic renewal and retain access until paid-through date vs immediate termination.
 5. **Staff authorization:** which staff roles can approve requests and access detailed billing/commission reports; demo user switching vs real login.
 6. **Household visibility:** whether primary holder can edit associated members' profiles or only see roster and request changes through staff.
