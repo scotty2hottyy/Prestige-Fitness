@@ -130,12 +130,15 @@ class MemberServiceTests(unittest.TestCase):
         original = get_member(self.db, member_id)
         for fields in (
             {"profile_status": "active"}, {"registered_at": "2020-01-01"},
-            {"member_id": 123}, {"extra_field": "bad"},
-            {"date_of_birth": "not-a-date"}, {},
+            {"extra_field": "bad"}, {"date_of_birth": "not-a-date"}, {},
         ):
             with self.subTest(fields=fields):
                 with self.assertRaises(ValueError):
                     update_member(self.db, member_id, **fields)
+        # Python itself rejects a duplicate member_id argument before
+        # the service can validate the supplied keyword fields.
+        with self.assertRaises(TypeError):
+            update_member(self.db, member_id, member_id=123)
         self.assertEqual(get_member(self.db, member_id), original)
 
     def test_deactivation_is_idempotent_and_search_filters_inactive(self):
