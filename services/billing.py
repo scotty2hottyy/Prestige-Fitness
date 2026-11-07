@@ -73,19 +73,20 @@ def generate_invoice(
             raise BillingRuleError("Billing period begins before subscription")
         if sub["end_date"] is not None and end > _date(sub["end_date"], "end_date"):
             raise BillingRuleError("Billing period extends beyond subscription end")
-        if sub["subscription_status"] in ("canceled", "expired"):
-            raise BillingRuleError("Cannot generate new invoices for a terminal subscription")
-        if (sub["pending_plan_effective_date"] is not None and
-                start >= _date(sub["pending_plan_effective_date"], "pending_plan_effective_date")):
-            raise BillingRuleError("Pending plan change must be applied before billing")
-
         existing = db.execute(
             "SELECT * FROM Invoices WHERE subscription_id=? "
             "AND billing_period_start=? AND billing_period_end=?",
             (subscription_id, start.isoformat(), end.isoformat()),
         ).fetchone()
         if existing is not None:
+            # Retrying an already-created bill is always read-only, even
+            # after a later plan change or subscription cancellation.
             return dict(existing)
+        if sub["subscription_status"] in ("canceled", "expired"):
+            raise BillingRuleError("Cannot generate new invoices for a terminal subscription")
+        if (sub["pending_plan_effective_date"] is not None and
+                start >= _date(sub["pending_plan_effective_date"], "pending_plan_effective_date")):
+            raise BillingRuleError("Pending plan change must be applied before billing")
 
         overlap = db.execute(
             "SELECT invoice_id FROM Invoices WHERE subscription_id=? "
