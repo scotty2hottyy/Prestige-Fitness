@@ -36,7 +36,8 @@ def _earn_on_success(db, subscription_id, payment_at):
     """Earn once upon first successful payment; preserve original staff/amount.
 
     A later success never changes earned_at, including for already paid
-    commissions. A voided commission cannot be revived.
+    commissions. A voided commission stays voided, but does not prevent
+    collection of outstanding debt after a canceled signup.
     """
     commission = get_commission(db, subscription_id)
     if commission["commission_status"] == "pending":
@@ -45,8 +46,6 @@ def _earn_on_success(db, subscription_id, payment_at):
             "WHERE commission_id=? AND commission_status='pending'",
             (payment_at, commission["commission_id"]),
         )
-    elif commission["commission_status"] == "voided":
-        raise CommissionRuleError("Voided signup commission cannot be earned")
     return get_commission(db, subscription_id)
 
 
