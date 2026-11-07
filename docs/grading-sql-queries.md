@@ -13,7 +13,7 @@ From the repository root on SkyNet, with the project's virtual environment activ
 ```bash
 python -m database.seed_demo --output database/demo.db --seed 4402
 sqlite3 -header -column database/demo.db < database/grading_queries.sql
-python -m unittest tests/test_grading_queries.py -v
+python -m unittest discover -s tests -p 'test_grading_queries.py' -v
 ```
 
 If `database/demo.db` already exists, **skip the seed command**; the generator intentionally refuses overwrite. `sqlite3` is a separate system CLI and may need installation; Python's `sqlite3` package is included with Python. The unit tests create/use an independent temporary database.
