@@ -179,6 +179,18 @@ class CommissionTests(unittest.TestCase):
         update_lifecycle(self.db, sub, status="canceled", auto_renew=False)
         self.assertEqual(get_commission(self.db, sub), earned)
 
+    def test_post_cancellation_debt_payment_does_not_revive_voided_commission(self):
+        sub = self.signup()
+        inv = self.invoice(sub)
+        update_lifecycle(self.db, sub, status="canceled", auto_renew=False)
+        before = get_commission(self.db, sub)
+        self.assertEqual(before["commission_status"], "voided")
+        self.attempt(inv, amount=1000)
+        self.assertEqual(get_commission(self.db, sub), before)
+        self.assertEqual(invoice_balance(
+            self.db, inv, as_of="2026-10-04"
+        )["paid_cents"], 1000)
+
     def test_renewal_option_off_alone_does_not_void_pending(self):
         sub = self.signup()
         update_lifecycle(self.db, sub, auto_renew=False)
