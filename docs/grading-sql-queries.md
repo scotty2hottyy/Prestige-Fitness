@@ -24,7 +24,7 @@ The expected results below follow from the fixed seed fixture and are asserted b
 
 | # | Query | Expected result |
 |---|---|---|
-| 1 | Active subscriptions | **100** rows (one per active demo subscription, including canceled renewals with paid-through access on Oct 31) |
+| 1 | Active subscriptions | **94** rows (94 active demo subscriptions, including canceled renewals with paid-through access on Oct 31; **6 pending** subscriptions have no successful payment) |
 | 2 | Family rosters | **85** rows across **35** family subscriptions: **35** primary holders and **50** additional family members |
 | 3 | Unpaid/outstanding invoice balances | **50** outstanding invoices; all are overdue and past the 7-day grace period as of Oct 31 |
 | 4 | Collected revenue by plan | **4** rows (Basic, Premium, Family, Family Plus). Invoice count sums to **300**. Total revenue must equal the sum of **successful** payment amounts in `Payments` |
