@@ -24,9 +24,11 @@ class ConnectionTests(unittest.TestCase):
 
     def test_foreign_keys_enabled_per_connection(self):
         for _ in range(2):
-            with connect_database(":memory:") as db:
+            db = connect_database(":memory:")
+            try:
                 self.assertEqual(db.execute("PRAGMA foreign_keys").fetchone()[0], 1)
                 self.assertIsInstance(db.execute("SELECT 1").fetchone(), sqlite3.Row)
+            finally:
                 db.close()
 
     def test_initialize_creates_ten_tables_and_indexes(self):
