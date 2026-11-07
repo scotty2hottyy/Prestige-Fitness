@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #14:** SQLite schema, deterministic data, grading SQL, regression tests, member/subscription services and dated family-roster management are included. Web interfaces, login/role enforcement, billing and check-in eligibility are **not implemented yet**.
+**Issue #15:** Member/subscription/family services, invoice generation, derived account balances, grading SQL and regression tests are included. Web interfaces, login/role enforcement, payment recording and check-in eligibility are **not implemented yet**.
 
 ## Requirements
 
@@ -190,6 +190,22 @@ Run focused isolated tests:
 python -m unittest discover -s tests -p 'test_family_roster.py' -v
 ```
 
+## Invoices and account balances (Issue #15)
+
+`services/billing.py` adds three database-only operations: `generate_invoice`, `invoice_balance` and `subscription_balance`.
+
+- `generate_invoice(db, subscription_id, period_start="YYYY-MM-DD", period_end="YYYY-MM-DD", issued_date="YYYY-MM-DD", due_date="YYYY-MM-DD")` creates one invoice for an **explicit inclusive monthly or annual period**, using the stored `Subscriptions.agreed_price_cents` integer-cents snapshot. An identical period request returns the existing invoice without changing its price, due date or payments. Overlapping periods, invalid dates, periods outside subscription start/end and new invoices after terminal status are rejected.
+- `invoice_balance(db, invoice_id, as_of="YYYY-MM-DD")` calculates `paid_cents`, `balance_cents`, `outstanding_cents` and `display_status` from recorded payment attempts. Only successful payments count. Status precedence is **voided → paid → overdue → partial → unpaid**. An overdue partially paid invoice displays `overdue` while retaining its remaining cents balance; voided invoices have zero outstanding debt.
+- `subscription_balance(db, subscription_id, as_of="YYYY-MM-DD")` aggregates outstanding amounts across nonvoided invoices. These are read-only calculations; the service does not execute or fabricate payments.
+
+**Unresolved billing-date convention:** The approved design explicitly leaves month-end anniversaries and leap-day renewals open. To avoid silently choosing a convention, this issue supports full periods whose starts are on the 1st–28th; the 29th–31st are rejected until the team approves exact behavior. Callers must supply period boundaries rather than relying on an automatic renewal scheduler. A pending plan change must be applied before creating an invoice at or after its effective date; existing invoices are never retroactively recalculated. This does not change `paid_through_date`, commission status, or check-in eligibility, and does not implement payment entry.
+
+Run its isolated tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_billing.py' -v
+```
+
 ## Repository layout
 
 ```text
@@ -201,6 +217,7 @@ services/__init__.py       Business service package
 services/members.py        Member-profile CRUD and logical deactivation
 services/subscriptions.py  Subscription signup, roster, commission and lifecycle
 services/family_roster.py  Dated family seat and roster changes
+services/billing.py        Idempotent invoices and derived account balances
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
@@ -215,6 +232,7 @@ tests/test_database_regression.py SQL integrity and rollback regression suite
 tests/test_members.py       Member-profile CRUD and history retention tests
 tests/test_subscriptions.py Subscription enrollment and lifecycle tests
 tests/test_family_roster.py Family capacity, overlap and historical roster tests
+tests/test_billing.py       Invoice generation, idempotence and balance tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
