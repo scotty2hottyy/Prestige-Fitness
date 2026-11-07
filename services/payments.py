@@ -1,13 +1,15 @@
 """Simulated payment attempts and immutable payment history (Issue #16).
 
 No real payment processing, account numbers, card details or credentials.
-Commission earning, paid-through access and status transitions are separate work.
+First successful payment earns the one pending signup commission atomically.
+Paid-through access and subscription status transitions remain separate work.
 """
 from datetime import datetime
 import sqlite3
 
 from database.connection import transaction
 from services.billing import BillingRuleError, _invoice
+from services.commissions import _earn_on_success
 
 
 class PaymentRuleError(ValueError):
@@ -103,6 +105,9 @@ def record_payment(
                 raise PaymentRuleError("Duplicate transaction reference") from exc
             raise
         payment_id = cursor.lastrowid
+        if payment_result == "success":
+            subscription_id = invoice["subscription_id"]
+            _earn_on_success(db, subscription_id, payment_at)
     return get_payment(db, payment_id)
 
 
