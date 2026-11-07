@@ -1,0 +1,3 @@
+# Minimal Flask starter for CSC 4402 / Prestige Fitness.
+# No ORM or external database service: SQLite will use Python's sqlite3.
+Flask>=3.0,<4.0
