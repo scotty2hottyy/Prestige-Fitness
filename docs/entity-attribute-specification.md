@@ -1,7 +1,7 @@
 # Issue #2 — Entity and Attribute Specification
 
 **Project:** Prestige Fitness (Prestige Worldwide, CSC 4402)  
-**Status:** Proposed logical design for group review. Formal ER diagram is Issue #3; relational normalization details are Issue #4; SQL implementation is Issue #7.  
+**Status:** Design approved by project owner for Issue #2; broader group signoff, if required, is tracked separately in Issue #1. Formal ER diagram is Issue #3; relational normalization details are Issue #4; SQL implementation is Issue #7.  
 **Source of business rules:** [Issue #1 scope and workflows](scope-and-workflows.md).
 
 The system uses **10 core entities**. There is no `PlanBenefits` entity. Types below are **SQLite-oriented logical types**; the actual CREATE TABLE statements will be produced in the database implementation issue, not here.
@@ -53,7 +53,7 @@ Member identity is independent of subscription access. A member may have histori
 | signup_commission_cents | INTEGER | NN, >=0; sample Basic=1000, Premium=2000, Family=3500, Family Plus=5000 |
 | is_available | INTEGER | NN, 0 or 1 |
 
-Current plan prices and commission rates are catalog values; existing subscriptions and commissions preserve the values agreed at signup.
+Current plan prices and commission rates are catalog values; existing subscriptions and commissions preserve the values agreed at signup. **Approved financial representation:** use integer cents instead of floating-point types.
 
 ## 3. Staff
 
@@ -101,7 +101,7 @@ Administrators/managers may approve requests and view commission reports. Front 
 | joined_date | TEXT | NN, ISO date |
 | left_date | TEXT | optional; >= joined_date |
 
-A member may appear in historical subscriptions and a subscription may have multiple members. **At most one open roster association for a given (subscription_id, member_id)** is required via a partial unique index (`left_date IS NULL`). Prevent overlapping current subscriptions and enforce plan capacity in a transaction. Avoid a redundant `is_primary` flag: the primary holder is identified by Subscriptions.primary_member_id.
+A member may appear in historical subscriptions and a subscription may have multiple members. **Approved:** one current primary holder per subscription, enforce plan capacity, and reject simultaneous active memberships. **At most one open roster association for a given (subscription_id, member_id)** is required via a partial unique index (`left_date IS NULL`). Prevent overlapping current subscriptions and enforce plan capacity in a transaction. Avoid a redundant `is_primary` flag: the primary holder is identified by Subscriptions.primary_member_id.
 
 ## 6. Invoices
 
@@ -117,7 +117,7 @@ A member may appear in historical subscriptions and a subscription may have mult
 | is_voided | INTEGER | NN; 0 or 1 |
 | created_at | TEXT | NN |
 
-**UQ:** (`subscription_id`, `billing_period_start`, `billing_period_end`) prevents duplicate bills for a period. The displayed status unpaid / partial / paid / overdue / voided should be **derived** from successful payment totals, due date and `is_voided`, rather than stored independently and allowed to drift. Overdue access remains available for **7 calendar days after due_date** and is then blocked if the overdue balance is unresolved; apply this rule to access, not profile status.
+**UQ:** (`subscription_id`, `billing_period_start`, `billing_period_end`) prevents duplicate bills for a period. The displayed status unpaid / partial / paid / overdue / voided is **derived** from successful payment totals, due date and `is_voided`, not stored independently. **Billing period boundaries are inclusive** (`billing_period_start` and `billing_period_end`). Overdue access remains available for **7 calendar days after due_date** and is then blocked if the overdue balance is unresolved; **no manager override** is allowed. Apply this rule to access, not profile status.
 
 ## 7. Payments
 
@@ -207,16 +207,16 @@ Check-in eligibility derives from a current association in SubscriptionMembers, 
 5. A pending request does not mutate a subscription. Only manager approval can schedule or apply it.
 6. Existing approved upgrade/downgrade remains priced on current plan until **next billing date**, with no proration.
 7. Canceled memberships stop renewals yet retain access through the paid membership period.
-8. Unpaid invoice blocks entry after due date + 7 days; open question remains whether manager override is allowed.
+8. Unpaid invoice blocks entry after due date + 7 calendar days; managers cannot override this restriction.
 9. Invoicing and payment totals preserve history, including failures and partially paid invoices.
 10. Simulated role selection is **not secure login** and must not be marketed or deployed as authorization.
 
-## Outstanding design decisions / review items
+## Approved design decisions and implementation notes
 
 - **Commission reversals — approved:** once earned, commissions are permanent, including after subscription cancellation or refund.
-- **Manager overdue-entry override**: permit it or block unconditionally.
-- **Billing-period boundary semantics:** inclusive vs exclusive end dates and the exact definition of `paid_through_date`.
-- **Member visibility of payment data:** family additional members cannot see the family billing account.
+- **Overdue-entry overrides — approved:** managers cannot override the 7-day grace period or access block.
+- **Billing-period dates — approved:** start and end dates are inclusive. `paid_through_date` is the final calendar date of paid access.
+- **Member billing visibility — approved in Issue #1:** additional family members cannot see the family billing account; the primary holder can.
 - **Additional modeling constraint:** 10 tables only; approved plan changes are represented by MembershipRequests plus pending fields on Subscriptions. If the team later needs complete historical plan transitions, request audit history is available but a separate plan-change ledger would be a scope change.
 
 ## Issue #2 completion checklist
@@ -225,6 +225,6 @@ Check-in eligibility derives from a current association in SubscriptionMembers, 
 - [x] Fields, SQLite-oriented types, PKs, FKs, nullability and uniqueness defined.
 - [x] Cardinalities and important cross-table constraints documented.
 - [x] Approved scope/commission/grace-period/renewal/role policies incorporated.
-- [ ] Group reviews and approves design; resolve or explicitly defer outstanding decisions.
+- [x] Project owner approved all seven Issue #2 design decisions; group-wide review, if needed, is separate from this issue.
 
 **No SQL tables, runtime, tests or UI are created as part of Issue #2.**
