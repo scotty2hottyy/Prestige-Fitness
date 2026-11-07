@@ -22,7 +22,7 @@
 ## 2. Out of scope for the core deliverable
 - Actual payment processing or storage of payment card/bank account secrets.
 - Multi-location operations, trainer/class booking, promotional codes, notifications, production identity verification and online hosting.
-- Extensive authentication system; for a demo, a clearly labeled simulated role/member selector may be used, **not described as secure authorization**.
+- Extensive authentication system; **decided:** use simulated login with a role/member selector for demonstration, **not described as secure authentication or production authorization**.
 - A dedicated PlanBenefits table; benefits may appear in plan descriptions.
 
 ## 3. Roles and permission matrix
@@ -108,7 +108,7 @@ These are distinct concepts: an active member profile may have an expired subscr
 2. **Overdue check-in policy — decided:** allow a **7-day grace period after the invoice due date**. If an overdue balance remains after that period, deny check-in until resolved. Whether staff may override denial remains undecided.
 3. **Upgrade/downgrade timing — decided:** approved changes take effect on the **next billing date**, with **no prorated charges**. Until then, the existing plan, pricing, and access remain in effect.
 4. **Subscription cancellation — decided:** approved cancellation disables automatic renewal; gym access remains valid through the end of the already-paid period, subject to normal eligibility rules. No immediate termination solely because of cancellation.
-5. **Staff authorization — decided:** managers/administrators approve or reject change requests, apply subscription changes and access commission/management reports. Front desk employees register members/subscriptions, record payments and check-ins but cannot approve changes or view commissions. Demo user switching vs real login remains undecided.
+5. **Staff authorization — decided:** managers/administrators approve or reject change requests, apply subscription changes and access commission/management reports. Front desk employees register members/subscriptions, record payments and check-ins but cannot approve changes or view commissions. **Decided:** use simulated role/member selection for demonstration, not real login.
 6. **Household visibility — decided:** primary account holders may view the family membership roster but cannot edit other family members' profiles. Staff handle edits to other family members' information. Each family member may still edit their own contact information.
 
 Do not silently convert these proposals into approved behavior. Record decisions in this document and update schema/design issues accordingly.
