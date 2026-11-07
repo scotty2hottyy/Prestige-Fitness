@@ -219,7 +219,8 @@ def make_demo(path, seed=SEED):
                     "WHERE subscription_id=?",
                     (first_payment_at, subscription_id),
                 )
-                paid_member_ids.extend(roster)
+                if paid_through is not None:
+                    paid_member_ids.extend(roster)
             db.execute(
                 "UPDATE Subscriptions SET paid_through_date=?, next_billing_date=?, "
                 "subscription_status=? WHERE subscription_id=?",
