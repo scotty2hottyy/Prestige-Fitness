@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #16:** Member/subscription/family services, invoice generation, simulated payment recording/history, derived balances, grading SQL and regression tests are included. Web interfaces, login/role enforcement, commission earning updates and check-in eligibility are **not implemented yet**.
+**Issue #17:** Member/subscription/family services, invoice generation, simulated payments, commission earning/cancellation policy, derived balances, grading SQL and regression tests are included. Web interfaces, login/role enforcement, commission payouts and check-in eligibility are **not implemented yet**.
 
 ## Requirements
 
@@ -222,6 +222,22 @@ Run isolated tests:
 python -m unittest discover -s tests -p 'test_payments.py' -v
 ```
 
+## Signup commissions (Issue #17)
+
+The `Subscriptions` signup service creates **exactly one** pending `Commissions` record in the same transaction as the new subscription and primary/family roster. The amount comes from the plan's signup commission rate, snapshotted in integer cents: **Basic $10 (1000), Premium $20 (2000), Family $35 (3500), Family Plus $50 (5000)**. A four-member family receives **one** commission, not four. It belongs to `signup_staff_id`, **not** whoever later records the payment.
+
+The `services/commissions.py` helper `get_commission(db, subscription_id)` retrieves the record. The existing `services/payments.py` workflow now **atomically** changes that commission from `pending` to `earned` and sets `earned_at` when the **first successful simulated payment** is recorded against any of the subscription's invoices. A partial payment qualifies; failed payment attempts do not. Subsequent successful payments do not create another commission, change the original amount, or reset `earned_at`.
+
+**Canceled signup policy:** Canceling a subscription **before any successful payment** changes an unearned `pending` commission to `voided`. A canceled signup that has already earned its commission **keeps** the commission `earned` (or `paid`) forever, as approved. Disabling automatic renewal by itself does **not** void the commission. Previously failed payment attempts remain in history. Neither member deactivation nor later plan-price/rate changes overwrite the historical commission. This implementation makes no payroll transfer and does not implement refunds, payouts, paid-through accounting, or subscription access.
+
+Future Flask routes still need to enforce staff/manager visibility; front-desk staff cannot view management commission reports. The helper routines are internal database operations; calling them directly is not a permission boundary.
+
+Focused verification:
+
+```bash
+python -m unittest discover -s tests -p 'test_commissions.py' -v
+```
+
 ## Repository layout
 
 ```text
@@ -235,6 +251,7 @@ services/subscriptions.py  Subscription signup, roster, commission and lifecycle
 services/family_roster.py  Dated family seat and roster changes
 services/billing.py        Idempotent invoices and derived account balances
 services/payments.py       Simulated payment attempts and payment history
+services/commissions.py    Signup commission earning and cancellation handling
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
@@ -251,6 +268,7 @@ tests/test_subscriptions.py Subscription enrollment and lifecycle tests
 tests/test_family_roster.py Family capacity, overlap and historical roster tests
 tests/test_billing.py       Invoice generation, idempotence and balance tests
 tests/test_payments.py      Payment partial/full/failure and overpay tests
+tests/test_commissions.py   Commission snapshots, earning and cancel-policy tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
