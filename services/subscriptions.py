@@ -6,6 +6,7 @@ Billing, payment recording, plan-change requests and eligibility are separate is
 from datetime import date, datetime, timezone
 
 from database.connection import transaction
+from services.commissions import _void_unearned_on_cancellation
 
 
 class SubscriptionNotFoundError(LookupError):
@@ -246,4 +247,6 @@ def update_lifecycle(
             (target_status, final_end.isoformat() if final_end else None,
              final_renew, subscription_id),
         )
+        if target_status == "canceled" and old_status != "canceled":
+            _void_unearned_on_cancellation(db, subscription_id)
     return get_subscription(db, subscription_id)
