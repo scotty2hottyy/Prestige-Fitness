@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #8:** The placeholder Flask page and approved 10-table SQLite schema are available. Connection/transaction helpers, explicit initialization/reset, lookup indexes and isolated tests are now included. Seed data, member/staff interfaces and business workflows are **not implemented yet**.
+**Issue #9:** The 10-table schema, connection/reset helpers and deterministic synthetic demo-data generator are included. Member/staff interfaces and business workflows are **not implemented yet**.
 
 ## Requirements
 
@@ -74,6 +74,20 @@ python -c 'from database.connection import reset_database; db=reset_database("/t
 
 The specified test database must already exist and have exactly the ten expected tables. Reset **deletes all data in it**. Do not use the reset helper on real gym data. SQL-level constraints do not enforce business rules such as family capacity, commission earning, payment overages or manager approval; those remain for service implementation.
 
+## Reproducible synthetic demonstration data (Issue #9)
+
+From the repository root, with the virtualenv active:
+
+```bash
+python -m database.seed_demo --output database/demo.db --seed 4402
+```
+
+This creates a **new, local, ignored SQLite file** with 150 members, 4 plans, 8 staff, 100 subscriptions, 150 roster entries, 300 invoices, 295 payment attempts, 100 commissions, 30 requests and 1,000 completed visits. Data is **entirely fictional** with stable records (reference date October 31, 2026). It includes paid, partially paid, overdue, failed and unpaid billing cases; 90 monthly and 10 annual subscriptions; individual and family plan enrollment.
+
+**Safety:** The generator refuses to overwrite an existing output file or the default application database `database/prestige_fitness.db`. If `database/demo.db` already exists, provide a different unused output filename. No live data is touched. To test repeatability, the automated suite creates separate temporary databases and compares their logical contents.
+
+The schema remains the same ten approved tables. This is demo data only; service-level billing/check-in enforcement belongs to later issues.
+
 ## Repository layout
 
 ```text
@@ -84,10 +98,12 @@ static/style.css           Minimal styling
 services/__init__.py       Future business service package
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
+database/seed_demo.py       Reproducible synthetic-data generator
 database/.gitkeep          Directory reserved for local SQLite file
 tests/test_app.py          Flask smoke tests
 tests/test_schema.py       SQLite schema constraint tests
 tests/test_connection.py   SQLite lifecycle, FK and index tests
+tests/test_seed_demo.py    Seed counts, reproducibility and business-case checks
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
