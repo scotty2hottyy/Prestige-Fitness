@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #7:** The application still serves one placeholder page. The 10-table SQLite schema is now available in `database/schema.sql`; database initialization, seed data, member/staff interfaces, and business workflows are **not implemented yet**.
+**Issue #8:** The placeholder Flask page and approved 10-table SQLite schema are available. Connection/transaction helpers, explicit initialization/reset, lookup indexes and isolated tests are now included. Seed data, member/staff interfaces and business workflows are **not implemented yet**.
 
 ## Requirements
 
@@ -56,15 +56,23 @@ With the virtual environment active:
 python -m unittest discover -s tests -v
 ```
 
-Tests now cover the placeholder Flask page/CSS and SQLite schema constraints. They use in-memory SQLite and do not create or modify the local gym database.
+Tests cover the Flask placeholder page/CSS, schema constraints and connection/reset/index utilities. Schema tests use in-memory SQLite; connection tests use temporary isolated files. Neither modifies the real gym database.
 
-To initialize an empty local database manually on SkyNet or macOS with Python (run from the repository root):
+To initialize an empty local database from the repository root:
 
 ```bash
-python -c 'import sqlite3; from pathlib import Path; p=Path("database/prestige_fitness.db"); db=sqlite3.connect(p); db.executescript(Path("database/schema.sql").read_text()); print("Created",p); db.close()'
+python -c 'from database.connection import initialize_database; db=initialize_database(); print("Initialized database"); db.close()'
 ```
 
-**Important:** Any application database connection must execute `PRAGMA foreign_keys=ON`; `database/schema.sql` sets it for its own connection only. Schema-level constraints do not enforce cross-table business rules (family capacity, commission earning, payment overages or manager approval); those are deferred to service implementation.
+The initializer **rejects databases that already contain tables**. It never overwrites existing records. All application connections should use `database.connection.connect_database()`, which enables SQLite foreign-key enforcement on every connection. `transaction(db)` commits successful writes and rolls back on errors; avoid `executescript()` inside the transaction context.
+
+A **destructive reset is only for an explicitly named, non-default development/test database**; the helper requires `confirm=True`, validates the ten-table schema and refuses to reset `database/prestige_fitness.db`. For example:
+
+```bash
+python -c 'from database.connection import reset_database; db=reset_database("/tmp/prestige_test.db", confirm=True); db.close()'
+```
+
+The specified test database must already exist and have exactly the ten expected tables. Reset **deletes all data in it**. Do not use the reset helper on real gym data. SQL-level constraints do not enforce business rules such as family capacity, commission earning, payment overages or manager approval; those remain for service implementation.
 
 ## Repository layout
 
@@ -74,10 +82,12 @@ requirements.txt           Minimal Flask dependency
 templates/index.html       Placeholder homepage
 static/style.css           Minimal styling
 services/__init__.py       Future business service package
-database/schema.sql         10-table SQLite schema (Issue #7)
+database/schema.sql         10-table SQLite schema and lookup indexes
+database/connection.py      Connection, transaction, init and safe reset helpers
 database/.gitkeep          Directory reserved for local SQLite file
 tests/test_app.py          Flask smoke tests
 tests/test_schema.py       SQLite schema constraint tests
+tests/test_connection.py   SQLite lifecycle, FK and index tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
