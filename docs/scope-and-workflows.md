@@ -33,14 +33,14 @@
 | Register / edit member profiles | Yes | Yes | Edit own contact | Edit own contact | Edit own contact |
 | Create subscriptions and enroll families | Yes | Yes | No | No | No |
 | Modify subscription plans / prices | Yes | No | No | No | No |
-| Apply subscription upgrade / downgrade / cancellation | Yes | Yes (per policy) | No | No | No |
+| Apply subscription upgrade / downgrade / cancellation | Yes | No | No | No | No |
 | View subscription status | Yes | Yes | Own membership | Own membership | Own subscription |
 | View invoices and payment history | Yes | Yes | Own individual account only | No shared family billing | Shared family billing |
 | Record simulated payments | Yes | Yes | No | No | No |
 | Submit subscription change request | N/A | N/A | Yes, if primary holder | No | Yes |
-| Approve / reject change requests | Yes | Yes (per policy) | No | No | No |
+| Approve / reject change requests | Yes | No | No | No | No |
 | Check members in/out | Yes | Yes | No | No | No |
-| View revenue, commissions, and reports | Yes | Restricted as needed | No | No | No |
+| View revenue, commissions, and reports | Yes | No commission or management reports | No | No | No |
 
 **Interpretation:** “Individual Member” with an individual subscription is also its primary holder. Additional family members may manage their own contact information but cannot change the shared subscription or view the primary holder's payment account. Staff-managed changes must be attributed to the acting employee where feasible.
 
@@ -83,7 +83,7 @@ There are **10 proposed core tables**; final attributes, referential rules, and 
 ### D. Member change request
 1. Primary account holder views their subscription and requests upgrade, downgrade or cancellation.
 2. Request is stored as **pending**; subscription is unchanged.
-3. Staff reviews, approves or rejects; decision and reviewer are recorded.
+3. A manager/administrator reviews, approves or rejects; decision and reviewer are recorded.
 4. Approved upgrade or downgrade is scheduled for the **next billing date**, without prorating; the current plan and price remain effective until then. Rejected requests leave the subscription unchanged. Approved cancellation disables automatic renewal, while access continues through the end of the already-paid membership period.
 5. Other family members cannot submit subscription changes.
 
@@ -108,7 +108,7 @@ These are distinct concepts: an active member profile may have an expired subscr
 2. **Overdue check-in policy — decided:** allow a **7-day grace period after the invoice due date**. If an overdue balance remains after that period, deny check-in until resolved. Whether staff may override denial remains undecided.
 3. **Upgrade/downgrade timing — decided:** approved changes take effect on the **next billing date**, with **no prorated charges**. Until then, the existing plan, pricing, and access remain in effect.
 4. **Subscription cancellation — decided:** approved cancellation disables automatic renewal; gym access remains valid through the end of the already-paid period, subject to normal eligibility rules. No immediate termination solely because of cancellation.
-5. **Staff authorization:** which staff roles can approve requests and access detailed billing/commission reports; demo user switching vs real login.
+5. **Staff authorization — decided:** managers/administrators approve or reject change requests, apply subscription changes and access commission/management reports. Front desk employees register members/subscriptions, record payments and check-ins but cannot approve changes or view commissions. Demo user switching vs real login remains undecided.
 6. **Household visibility:** whether primary holder can edit associated members' profiles or only see roster and request changes through staff.
 
 Do not silently convert these proposals into approved behavior. Record decisions in this document and update schema/design issues accordingly.
