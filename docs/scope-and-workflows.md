@@ -89,7 +89,7 @@ There are **10 proposed core tables**; final attributes, referential rules, and 
 
 ### E. Check-in
 1. Front desk identifies member.
-2. System checks membership association and current access eligibility, including the **7-day grace period after an invoice becomes overdue**. Access is blocked once that grace period ends if the overdue balance remains unresolved, subject to any separately approved staff override rules.
+2. System checks membership association and current access eligibility, including the **7-day grace period after an invoice becomes overdue**. Access is blocked once that grace period ends if the overdue balance remains unresolved. **Managers cannot override the block.**
 3. If permitted, records check-in (optional checkout); otherwise shows denial reason.
 4. Member and management views can display attendance history as allowed.
 
@@ -103,15 +103,15 @@ There are **10 proposed core tables**; final attributes, referential rules, and 
 
 These are distinct concepts: an active member profile may have an expired subscription or overdue invoice.
 
-## 7. Policy questions for group approval (not yet decided)
+## 7. Recorded policy decisions (approved by project owner)
 1. **Commissions — amounts decided:** Basic $10, Premium $20, Family $35, Family Plus $50 per new subscription. Commission is earned only after the first successful subscription payment. **Decided:** once earned, commissions are not reversed for subsequent cancellation or refund.
-2. **Overdue check-in policy — decided:** allow a **7-day grace period after the invoice due date**. If an overdue balance remains after that period, deny check-in until resolved. Whether staff may override denial remains undecided.
+2. **Overdue check-in policy — decided:** allow a **7-day grace period after the invoice due date**. If an overdue balance remains after that period, deny check-in until resolved. Staff and managers cannot override this denial.
 3. **Upgrade/downgrade timing — decided:** approved changes take effect on the **next billing date**, with **no prorated charges**. Until then, the existing plan, pricing, and access remain in effect.
 4. **Subscription cancellation — decided:** approved cancellation disables automatic renewal; gym access remains valid through the end of the already-paid period, subject to normal eligibility rules. No immediate termination solely because of cancellation.
 5. **Staff authorization — decided:** managers/administrators approve or reject change requests, apply subscription changes and access commission/management reports. Front desk employees register members/subscriptions, record payments and check-ins but cannot approve changes or view commissions. **Decided:** use simulated role/member selection for demonstration, not real login.
 6. **Household visibility — decided:** primary account holders may view the family membership roster but cannot edit other family members' profiles. Staff handle edits to other family members' information. Each family member may still edit their own contact information.
 
-Do not silently convert these proposals into approved behavior. Record decisions in this document and update schema/design issues accordingly.
+All listed decisions have owner approval. Any later changes require explicit group review and updated documentation. Billing periods have inclusive start/end dates; the paid-through date is the final day of paid access. Invoice status is derived from payments and invoice due dates, and money is stored as integer cents.
 
 ## 8. Evidence required to complete Issue #1
 - [x] Scope boundaries documented.
