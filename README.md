@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #9:** The 10-table schema, connection/reset helpers and deterministic synthetic demo-data generator are included. Member/staff interfaces and business workflows are **not implemented yet**.
+**Issue #10:** Ten-table SQLite schema, connection helpers, deterministic synthetic data and five grading queries are included. Member/staff interfaces and business workflows are **not implemented yet**.
 
 ## Requirements
 
@@ -88,6 +88,31 @@ This creates a **new, local, ignored SQLite file** with 150 members, 4 plans, 8 
 
 The schema remains the same ten approved tables. This is demo data only; service-level billing/check-in enforcement belongs to later issues.
 
+## Five executable grading queries (Issue #10)
+
+File: `database/grading_queries.sql`. Exactly five read-only SQL statements:
+
+1. Active subscriptions (primary holder, plan, billing)
+2. Current family rosters (primary holder and dependents)
+3. Outstanding invoice balances and overdue/grace status
+4. Collected revenue by plan (successful payments only)
+5. Attendance totals per member, including members with zero visits
+
+The queries use the **fixed October 31, 2026 demo snapshot** to make results reproducible; money is returned as integer cents. First create `database/demo.db` using the Issue #9 generator. From the repository root:
+
+```bash
+python -m database.seed_demo --output database/demo.db --seed 4402
+sqlite3 -header -column database/demo.db < database/grading_queries.sql
+```
+
+If `database/demo.db` already exists, **do not run the seed command again**: the generator refuses to overwrite it. You can run the `sqlite3` command directly, or point the generator and queries at a fresh alternative output filename. If the `sqlite3` command-line program is unavailable, run the SQL statements using Python's built-in `sqlite3` module or an SQLite editor. See [grading query notes](docs/grading-sql-queries.md) for expected counts and verification.
+
+Tests use their own temporary seeded database, not `database/demo.db`:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Repository layout
 
 ```text
@@ -99,11 +124,13 @@ services/__init__.py       Future business service package
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
+database/grading_queries.sql Five executable grading SQL statements
 database/.gitkeep          Directory reserved for local SQLite file
 tests/test_app.py          Flask smoke tests
 tests/test_schema.py       SQLite schema constraint tests
 tests/test_connection.py   SQLite lifecycle, FK and index tests
 tests/test_seed_demo.py    Seed counts, reproducibility and business-case checks
+tests/test_grading_queries.py Five-query integration tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
