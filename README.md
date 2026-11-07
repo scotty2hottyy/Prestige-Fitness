@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #15:** Member/subscription/family services, invoice generation, derived account balances, grading SQL and regression tests are included. Web interfaces, login/role enforcement, payment recording and check-in eligibility are **not implemented yet**.
+**Issue #16:** Member/subscription/family services, invoice generation, simulated payment recording/history, derived balances, grading SQL and regression tests are included. Web interfaces, login/role enforcement, commission earning updates and check-in eligibility are **not implemented yet**.
 
 ## Requirements
 
@@ -206,6 +206,22 @@ Run its isolated tests:
 python -m unittest discover -s tests -p 'test_billing.py' -v
 ```
 
+## Simulated payment recording and history (Issue #16)
+
+`services/payments.py` provides three storage-layer operations for the approved `Payments` table (no schema changes):
+
+- `record_payment(db, invoice_id, recorded_by_staff_id=..., payment_at="YYYY-MM-DDTHH:MM:SSZ", amount_cents=..., payment_method="cash"|"card"|"bank_transfer", payment_result="success"|"failure", transaction_reference=None)` records a simulated attempt against a nonvoided invoice by an active employee. The amount must be a positive **integer number of cents**. Successful payments cannot exceed the remaining balance; attempted overpayments are rejected and rolled back. Failed attempts are stored in history but **do not reduce the balance**, even when their attempted amount exceeds the current balance.
+- `get_payment(db, payment_id)` retrieves an individual attempt.
+- `payment_history(db, invoice_id)` returns all successful and unsuccessful attempts chronologically. References, if provided, must be unique, short opaque identifiers; duplicate references are rejected rather than recording a second attempt.
+
+No card numbers, bank account details, CVVs, credentials, or real payment processor requests are accepted or stored. Only the simulated method label is stored. This is **not** a live payment integration. Operations use database transactions; history is not edited or deleted. The subsequent commission issue handles earning the signup commission after first successful payment; paid-through accounting, subscription activation, role authorization and the web UI are not changed by this issue.
+
+Run isolated tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_payments.py' -v
+```
+
 ## Repository layout
 
 ```text
@@ -218,6 +234,7 @@ services/members.py        Member-profile CRUD and logical deactivation
 services/subscriptions.py  Subscription signup, roster, commission and lifecycle
 services/family_roster.py  Dated family seat and roster changes
 services/billing.py        Idempotent invoices and derived account balances
+services/payments.py       Simulated payment attempts and payment history
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
@@ -233,6 +250,7 @@ tests/test_members.py       Member-profile CRUD and history retention tests
 tests/test_subscriptions.py Subscription enrollment and lifecycle tests
 tests/test_family_roster.py Family capacity, overlap and historical roster tests
 tests/test_billing.py       Invoice generation, idempotence and balance tests
+tests/test_payments.py      Payment partial/full/failure and overpay tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
