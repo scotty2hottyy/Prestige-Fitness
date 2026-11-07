@@ -3,9 +3,6 @@
 The signup service creates exactly one pending commission per subscription.
 These helpers run INSIDE callers' existing transactions; they never commit.
 """
-from services.subscriptions import SubscriptionNotFoundError, _id
-
-
 class CommissionNotFoundError(LookupError):
     """A subscription does not have its required commission record."""
 
@@ -16,7 +13,8 @@ class CommissionRuleError(ValueError):
 
 def get_commission(db, subscription_id):
     """Return the single commission for a subscription."""
-    subscription_id = _id(subscription_id, "subscription_id")
+    if type(subscription_id) is not int or subscription_id <= 0:
+        raise CommissionRuleError("subscription_id must be a positive integer")
     row = db.execute(
         "SELECT c.* FROM Commissions c WHERE c.subscription_id=?",
         (subscription_id,),
@@ -27,7 +25,7 @@ def get_commission(db, subscription_id):
             (subscription_id,),
         ).fetchone()
         if existing is None:
-            raise SubscriptionNotFoundError(f"Subscription {subscription_id} not found")
+            raise CommissionNotFoundError(f"Subscription {subscription_id} not found")
         raise CommissionNotFoundError(
             f"Subscription {subscription_id} has no commission record"
         )
