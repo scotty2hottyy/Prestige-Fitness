@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #6 starter only.** The application serves one placeholder page. Database schema, seed data, full member/staff interfaces, payments, and other business functionality are **not implemented yet**.
+**Issue #7:** The application still serves one placeholder page. The 10-table SQLite schema is now available in `database/schema.sql`; database initialization, seed data, member/staff interfaces, and business workflows are **not implemented yet**.
 
 ## Requirements
 
@@ -56,7 +56,15 @@ With the virtual environment active:
 python -m unittest discover -s tests -v
 ```
 
-Current tests cover only the placeholder Flask page and CSS. There are no database tests yet; those belong to later issues.
+Tests now cover the placeholder Flask page/CSS and SQLite schema constraints. They use in-memory SQLite and do not create or modify the local gym database.
+
+To initialize an empty local database manually on SkyNet or macOS with Python (run from the repository root):
+
+```bash
+python -c 'import sqlite3; from pathlib import Path; p=Path("database/prestige_fitness.db"); db=sqlite3.connect(p); db.executescript(Path("database/schema.sql").read_text()); print("Created",p); db.close()'
+```
+
+**Important:** Any application database connection must execute `PRAGMA foreign_keys=ON`; `database/schema.sql` sets it for its own connection only. Schema-level constraints do not enforce cross-table business rules (family capacity, commission earning, payment overages or manager approval); those are deferred to service implementation.
 
 ## Repository layout
 
@@ -66,8 +74,10 @@ requirements.txt           Minimal Flask dependency
 templates/index.html       Placeholder homepage
 static/style.css           Minimal styling
 services/__init__.py       Future business service package
+database/schema.sql         10-table SQLite schema (Issue #7)
 database/.gitkeep          Directory reserved for local SQLite file
 tests/test_app.py          Flask smoke tests
+tests/test_schema.py       SQLite schema constraint tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
