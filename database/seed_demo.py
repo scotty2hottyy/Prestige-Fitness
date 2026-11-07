@@ -142,9 +142,7 @@ def make_demo(path, seed=SEED):
                 "INSERT INTO Subscriptions "
                 "(plan_id,primary_member_id,signup_staff_id,start_date,billing_frequency,"
                 "agreed_price_cents,subscription_status,auto_renew,created_at) "
-                "VALUES (?,?,?,?,?,'pending',1,?)".replace(
-                    "VALUES (?,?,?,?,?,'pending',1,?)",
-                    "VALUES (?,?,?,?,?,?,'pending',1,?)"),
+                "VALUES (?,?,?,?,?,?,'pending',1,?)",
                 (plan_id, subscription_id, staff_id, start.isoformat(),
                  frequency, price_cents, signup_time),
             )
