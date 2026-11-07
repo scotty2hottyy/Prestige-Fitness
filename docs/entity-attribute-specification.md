@@ -147,7 +147,7 @@ All attempted payments remain in history; only successes count toward invoice ba
 | earned_at | TEXT | optional; first successful payment timestamp |
 | paid_at | TEXT | optional; staff payout timestamp |
 
-Exactly **one commission per new subscription**, not per family member. `staff_id` must equal Subscriptions.signup_staff_id (validated by service transaction). It starts pending and becomes earned **only when the first successful payment on any invoice of that subscription is recorded**. Family plan amounts are higher than individual plans. Refund/reversal policy remains open from Issue #1 and must not be silently assumed.
+Exactly **one commission per new subscription**, not per family member. `staff_id` must equal Subscriptions.signup_staff_id (validated by service transaction). It starts pending and becomes earned **only when the first successful payment on any invoice of that subscription is recorded**. Family plan amounts are higher than individual plans. **Approved:** earned commissions are permanent and are not reversed when the subscription is canceled or refunded.
 
 ## 9. MembershipRequests
 
@@ -213,7 +213,7 @@ Check-in eligibility derives from a current association in SubscriptionMembers, 
 
 ## Outstanding design decisions / review items
 
-- **Commission refund/cancellation reversals** and whether already-paid employee commissions can be recovered.
+- **Commission reversals — approved:** once earned, commissions are permanent, including after subscription cancellation or refund.
 - **Manager overdue-entry override**: permit it or block unconditionally.
 - **Billing-period boundary semantics:** inclusive vs exclusive end dates and the exact definition of `paid_through_date`.
 - **Member visibility of payment data:** family additional members cannot see the family billing account.
