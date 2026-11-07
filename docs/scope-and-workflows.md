@@ -89,7 +89,7 @@ There are **10 proposed core tables**; final attributes, referential rules, and 
 
 ### E. Check-in
 1. Front desk identifies member.
-2. System checks membership association and current access eligibility.
+2. System checks membership association and current access eligibility, including the **7-day grace period after an invoice becomes overdue**. Access is blocked once that grace period ends if the overdue balance remains unresolved, subject to any separately approved staff override rules.
 3. If permitted, records check-in (optional checkout); otherwise shows denial reason.
 4. Member and management views can display attendance history as allowed.
 
@@ -105,7 +105,7 @@ These are distinct concepts: an active member profile may have an expired subscr
 
 ## 7. Policy questions for group approval (not yet decided)
 1. **Commission amounts and reversals:** specific one-time amounts per plan and handling refunds/cancellations. **Decided:** commissions are earned only after the first successful subscription payment, not at signup.
-2. **Overdue check-in policy:** grace period, immediate suspension, or manual staff override.
+2. **Overdue check-in policy — decided:** allow a **7-day grace period after the invoice due date**. If an overdue balance remains after that period, deny check-in until resolved. Whether staff may override denial remains undecided.
 3. **Upgrade/downgrade timing:** immediate vs next billing date and whether prorated charges are required.
 4. **Subscription cancellation:** stop automatic renewal and retain access until paid-through date vs immediate termination.
 5. **Staff authorization:** which staff roles can approve requests and access detailed billing/commission reports; demo user switching vs real login.
