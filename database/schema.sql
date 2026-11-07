@@ -113,3 +113,16 @@ CREATE TABLE CheckIns (
  CHECK(checkout_at IS NULL OR checkout_at>=checkin_at)
 );
 CREATE UNIQUE INDEX uq_open_checkin ON CheckIns(member_id) WHERE checkout_at IS NULL;
+
+-- Issue #8 lookup indexes; existing UNIQUE constraints already index exact
+-- email, invoice periods, transaction references and commission subscription.
+CREATE INDEX idx_subscriptions_primary_member ON Subscriptions(primary_member_id);
+CREATE INDEX idx_subscriptions_plan ON Subscriptions(plan_id);
+CREATE INDEX idx_subscriptions_signup_staff ON Subscriptions(signup_staff_id);
+CREATE INDEX idx_roster_member ON SubscriptionMembers(member_id);
+CREATE INDEX idx_invoices_subscription_due ON Invoices(subscription_id, due_date);
+CREATE INDEX idx_payments_invoice_result ON Payments(invoice_id, payment_result);
+CREATE INDEX idx_commissions_staff ON Commissions(staff_id);
+CREATE INDEX idx_requests_subscription_status ON MembershipRequests(subscription_id, request_status);
+CREATE INDEX idx_requests_member ON MembershipRequests(requested_by_member_id);
+CREATE INDEX idx_checkins_member_time ON CheckIns(member_id, checkin_at);
