@@ -229,7 +229,7 @@ def make_demo(path, seed=SEED):
 
         # 30 primary-account requests: approved, rejected and pending.
         for request_id in range(1, 31):
-            subscription_id = request_id
+            subscription_id = 36 if request_id == 5 else request_id
             if request_id <= 3:
                 kind, status, target = "cancellation", "approved", None
             elif request_id == 4:
