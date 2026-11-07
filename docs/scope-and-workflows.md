@@ -104,7 +104,7 @@ There are **10 proposed core tables**; final attributes, referential rules, and 
 These are distinct concepts: an active member profile may have an expired subscription or overdue invoice.
 
 ## 7. Policy questions for group approval (not yet decided)
-1. **Commission amounts and reversals:** specific one-time amounts per plan and handling refunds/cancellations. **Decided:** commissions are earned only after the first successful subscription payment, not at signup.
+1. **Commissions — amounts decided:** Basic $10, Premium $20, Family $35, Family Plus $50 per new subscription. Commission is earned only after the first successful subscription payment. **Still to define:** refund/cancellation reversal behavior.
 2. **Overdue check-in policy — decided:** allow a **7-day grace period after the invoice due date**. If an overdue balance remains after that period, deny check-in until resolved. Whether staff may override denial remains undecided.
 3. **Upgrade/downgrade timing — decided:** approved changes take effect on the **next billing date**, with **no prorated charges**. Until then, the existing plan, pricing, and access remain in effect.
 4. **Subscription cancellation — decided:** approved cancellation disables automatic renewal; gym access remains valid through the end of the already-paid period, subject to normal eligibility rules. No immediate termination solely because of cancellation.
