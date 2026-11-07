@@ -3,7 +3,7 @@
 Database creation/reset is explicit; opening a connection never changes the schema.
 """
 
-from contextlib import contextmanager
+from contextlib import contextmanager, closing
 from pathlib import Path
 import sqlite3
 
@@ -86,7 +86,7 @@ def reset_database(db_path, *, confirm=False):
         raise FileNotFoundError(path)
     if not path.is_file():
         raise ValueError("Database path must be a regular file")
-    with sqlite3.connect(str(path)) as probe:
+    with closing(sqlite3.connect(str(path))) as probe:
         if probe.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
             raise ValueError("Target is not a healthy SQLite database")
     # Reset by dropping the ten approved tables in dependency order.
