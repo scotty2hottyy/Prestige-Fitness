@@ -42,7 +42,7 @@
 | Check members in/out | Yes | Yes | No | No | No |
 | View revenue, commissions, and reports | Yes | No commission or management reports | No | No | No |
 
-**Interpretation:** “Individual Member” with an individual subscription is also its primary holder. Additional family members may manage their own contact information but cannot change the shared subscription or view the primary holder's payment account. Staff-managed changes must be attributed to the acting employee where feasible.
+**Interpretation:** “Individual Member” with an individual subscription is also its primary holder. Additional family members may manage their own contact information but cannot change the shared subscription or view the primary holder's payment account. Primary account holders can view household roster information but cannot edit other family members' profiles; staff manage those edits. Staff-managed changes must be attributed to the acting employee where feasible.
 
 ## 4. Essential records and relationships (conceptual; Issue #2 owns the formal schema)
 - **Members:** people, not necessarily subscriptions.
@@ -109,7 +109,7 @@ These are distinct concepts: an active member profile may have an expired subscr
 3. **Upgrade/downgrade timing — decided:** approved changes take effect on the **next billing date**, with **no prorated charges**. Until then, the existing plan, pricing, and access remain in effect.
 4. **Subscription cancellation — decided:** approved cancellation disables automatic renewal; gym access remains valid through the end of the already-paid period, subject to normal eligibility rules. No immediate termination solely because of cancellation.
 5. **Staff authorization — decided:** managers/administrators approve or reject change requests, apply subscription changes and access commission/management reports. Front desk employees register members/subscriptions, record payments and check-ins but cannot approve changes or view commissions. Demo user switching vs real login remains undecided.
-6. **Household visibility:** whether primary holder can edit associated members' profiles or only see roster and request changes through staff.
+6. **Household visibility — decided:** primary account holders may view the family membership roster but cannot edit other family members' profiles. Staff handle edits to other family members' information. Each family member may still edit their own contact information.
 
 Do not silently convert these proposals into approved behavior. Record decisions in this document and update schema/design issues accordingly.
 
