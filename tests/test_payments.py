@@ -179,18 +179,19 @@ class PaymentTests(unittest.TestCase):
             payment_history(self.db, 999)
         self.assertEqual(payment_history(self.db, self.invoice_id), [])
 
-    def test_recording_does_not_change_commission_or_paid_through(self):
+    def test_recording_earns_commission_but_not_paid_through(self):
         self.attempt()
         sub = self.db.execute(
             "SELECT subscription_status,paid_through_date FROM Subscriptions "
             "WHERE subscription_id=?", (self.sub_id,),
         ).fetchone()
         commission = self.db.execute(
-            "SELECT commission_status FROM Commissions WHERE subscription_id=?",
+            "SELECT commission_status,earned_at FROM Commissions WHERE subscription_id=?",
             (self.sub_id,),
         ).fetchone()
         self.assertEqual(tuple(sub), ("pending", None))
-        self.assertEqual(commission["commission_status"], "pending")
+        self.assertEqual(commission["commission_status"], "earned")
+        self.assertEqual(commission["earned_at"], "2026-10-03T10:00:00Z")
 
 
 if __name__ == "__main__":
