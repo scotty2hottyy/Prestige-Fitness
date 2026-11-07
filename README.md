@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #11:** Ten-table SQLite schema, connection helpers, deterministic synthetic data, five grading queries and integrity/regression tests are included. Member/staff interfaces and business workflows are **not implemented yet**.
+**Issue #12:** The SQLite schema, deterministic synthetic data, five grading queries, regression tests and member-profile service are included. Web interfaces, login/role enforcement, subscriptions and billing services are **not implemented yet**.
 
 ## Requirements
 
@@ -130,6 +130,26 @@ python -m unittest discover -s tests -p 'test_database_regression.py' -v
 
 `tests/test_database_regression.py` creates a fresh **temporary** database with the fixed 4402 seed. It checks all ten table counts and 17 foreign keys, SQLite integrity, unique/CHECK/FK rejection, primary holder and family capacity, the five SQL grading outputs, independent revenue/balance/attendance aggregation, and query behavior after reversible test mutations. The modifications are rolled back and the five original query results rechecked. The tests do not connect to or modify `database/demo.db` or the default application database.
 
+## Member profile service (Issue #12)
+
+`services/members.py` provides database-backed **create, get, search, update and deactivate** operations. It does not expose web routes or implement authentication.
+
+- `create_member(db, first_name=..., last_name=..., date_of_birth=..., email=..., **contact)` returns the new integer member ID. New accounts start as `active`; registration date is set in UTC.
+- `get_member(db, member_id)` returns an active or inactive member profile (or raises `MemberNotFoundError`).
+- `search_members(db, query="", include_inactive=False, limit=100)` searches by name, email and exact member ID; results are capped at 500.
+- `update_member(db, member_id, **changes)` edits validated name, DOB, contact and emergency fields, returning the updated profile. It cannot alter identity, registration timestamp or profile status.
+- `deactivate_member(db, member_id)` marks the member `inactive` without deleting the member, subscriptions, invoices, payments or roster history; repeated calls are harmless.
+
+Emails are lowercased/trimmed and unique case-insensitively, including across deactivated members. Birthdates must be real `YYYY-MM-DD` dates no later than the current UTC date. SQL values are parameterized. All write operations use the Issue #8 transaction helper and require a connection returned by `database.connection.connect_database`.
+
+**Authorization boundary:** These functions are a storage layer, not secure user-facing APIs. Future Flask routes must enforce the approved staff/member role rules: members can update their own contact details, and staff can maintain profiles. Do not expose this service as an unrestricted web endpoint. This issue does **not** implement member deletion, subscriptions, authentication, or UI.
+
+Run the focused tests (they use temporary databases only):
+
+```bash
+python -m unittest discover -s tests -p 'test_members.py' -v
+```
+
 ## Repository layout
 
 ```text
@@ -137,7 +157,8 @@ app.py                     Flask app factory and placeholder / route
 requirements.txt           Minimal Flask dependency
 templates/index.html       Placeholder homepage
 static/style.css           Minimal styling
-services/__init__.py       Future business service package
+services/__init__.py       Business service package
+services/members.py        Member-profile CRUD and logical deactivation
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
@@ -149,6 +170,7 @@ tests/test_connection.py   SQLite lifecycle, FK and index tests
 tests/test_seed_demo.py    Seed counts, reproducibility and business-case checks
 tests/test_grading_queries.py Five-query integration tests
 tests/test_database_regression.py SQL integrity and rollback regression suite
+tests/test_members.py       Member-profile CRUD and history retention tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
