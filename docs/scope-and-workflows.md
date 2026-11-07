@@ -64,14 +64,14 @@ There are **10 proposed core tables**; final attributes, referential rules, and 
 1. Staff searches or creates the member profile.
 2. Staff chooses an individual plan and billing frequency, verifies contact details and selects primary holder.
 3. System creates subscription/roster with the **signing employee ID** and contract price.
-4. System records one signup commission based on the plan.
+4. System records a pending signup commission based on the plan; commission is **earned only after the first successful subscription payment**.
 5. Invoice and simulated payment may be recorded; access is determined by the agreed eligibility policy.
 
 ### B. New family subscription
 1. Staff selects a family plan, primary account holder and family members (existing or new).
 2. System validates that members are not over plan capacity and that the primary holder appears in the roster.
 3. One subscription is created for the household, with a single billing account and staff signup attribution.
-4. **One family-plan commission** is created for the entire subscription (not for each member); family amount exceeds individual-plan commission.
+4. **One family-plan commission** is created for the entire subscription (not for each member); family amount exceeds individual-plan commission. It is **earned only after the first successful subscription payment**.
 5. Attendance remains individual per member.
 
 ### C. Monthly or annual billing
@@ -99,12 +99,12 @@ There are **10 proposed core tables**; final attributes, referential rules, and 
 - **Invoice/account:** unpaid / partial / paid / overdue / voided.
 - **Payment attempt:** success / failure.
 - **Membership request:** pending / approved / rejected.
-- **Commission:** earned / paid / voided (illustrative values, subject to policy approval).
+- **Commission:** pending / earned / paid / voided (illustrative values; commission starts pending at signup and is earned upon the first successful subscription payment).
 
 These are distinct concepts: an active member profile may have an expired subscription or overdue invoice.
 
 ## 7. Policy questions for group approval (not yet decided)
-1. **Commission amounts:** specific one-time amounts per plan; whether earned immediately at signup or after first successful payment; handling refunds and cancellations.
+1. **Commission amounts and reversals:** specific one-time amounts per plan and handling refunds/cancellations. **Decided:** commissions are earned only after the first successful subscription payment, not at signup.
 2. **Overdue check-in policy:** grace period, immediate suspension, or manual staff override.
 3. **Upgrade/downgrade timing:** immediate vs next billing date and whether prorated charges are required.
 4. **Subscription cancellation:** stop automatic renewal and retain access until paid-through date vs immediate termination.
