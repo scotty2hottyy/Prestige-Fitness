@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #12:** The SQLite schema, deterministic synthetic data, five grading queries, regression tests and member-profile service are included. Web interfaces, login/role enforcement, subscriptions and billing services are **not implemented yet**.
+**Issue #13:** The SQLite schema, deterministic synthetic data, grading queries, regression tests, member profiles and subscription enrollment/lifecycle services are included. Web interfaces, login/role enforcement and billing/payment execution are **not implemented yet**.
 
 ## Requirements
 
@@ -150,6 +150,28 @@ Run the focused tests (they use temporary databases only):
 python -m unittest discover -s tests -p 'test_members.py' -v
 ```
 
+## Subscription enrollment and lifecycle service (Issue #13)
+
+`services/subscriptions.py` exposes database-backed `create_subscription`, `get_subscription`, `get_roster`, and `update_lifecycle`. It accepts a connection created by `database.connection.connect_database`; **it does not add Flask routes or authorization**.
+
+`create_subscription(db, plan_id=..., primary_member_id=..., signup_staff_id=..., start_date="YYYY-MM-DD", billing_frequency="monthly"|"annual", member_ids=[...], end_date=None, auto_renew=True)`:
+
+- Requires an available plan, active staff, active members, explicit primary holder in roster, valid inclusive start/end dates, and an individual or family roster within plan capacity.
+- Rejects overlapping enrollments and duplicate roster IDs.
+- Atomically creates the **pending** subscription, current member roster, and one **pending** signup commission credited to the signing staff member; failure rolls back all three.
+- Copies monthly/annual plan price and commission amount into immutable historical signup records. Subsequent plan catalog updates do not change these existing amounts.
+- A fixed end date requires auto-renewal off. Without a fixed end, enrollment can be open-ended.
+
+`update_lifecycle(db, id, status=..., end_date=..., auto_renew=...)` permits validated status transitions: pending→active/canceled, active→suspended/canceled/expired, suspended→active/canceled/expired; canceled/expired are terminal. **Activation requires at least one recorded successful payment**. Ending or canceling cannot erase invoice or payment history, and turning off auto-renewal alone does not revoke paid-through access. This method does not change plans, approved request handling, invoice dates, paid-through accounting or eligibility; those belong to later issues.
+
+`get_subscription` and `get_roster` provide lookup for existing subscriptions. Service consumers must enforce approved staff/manager permissions before calling any writes.
+
+Run the focused isolated tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_subscriptions.py' -v
+```
+
 ## Repository layout
 
 ```text
@@ -159,6 +181,7 @@ templates/index.html       Placeholder homepage
 static/style.css           Minimal styling
 services/__init__.py       Business service package
 services/members.py        Member-profile CRUD and logical deactivation
+services/subscriptions.py  Subscription signup, roster, commission and lifecycle
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
@@ -171,6 +194,7 @@ tests/test_seed_demo.py    Seed counts, reproducibility and business-case checks
 tests/test_grading_queries.py Five-query integration tests
 tests/test_database_regression.py SQL integrity and rollback regression suite
 tests/test_members.py       Member-profile CRUD and history retention tests
+tests/test_subscriptions.py Subscription enrollment and lifecycle tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
