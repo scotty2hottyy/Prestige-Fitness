@@ -1,0 +1,129 @@
+erDiagram
+    MEMBERS {
+        int member_id PK
+        string first_name
+        string last_name
+        string date_of_birth
+        string email UK
+        string phone
+        string street_address
+        string city
+        string state
+        string postal_code
+        string emergency_contact_name
+        string emergency_contact_phone
+        string registered_at
+        string profile_status
+    }
+    MEMBERSHIP_PLANS {
+        int plan_id PK
+        string plan_name UK
+        string description
+        string plan_category
+        int monthly_price_cents
+        int annual_price_cents
+        int max_members
+        int signup_commission_cents
+        int is_available
+    }
+    STAFF {
+        int staff_id PK
+        string first_name
+        string last_name
+        string email UK
+        string role
+        string employment_status
+    }
+    SUBSCRIPTIONS {
+        int subscription_id PK
+        int plan_id FK
+        int primary_member_id FK
+        int signup_staff_id FK
+        string start_date
+        string end_date
+        string paid_through_date
+        string next_billing_date
+        string billing_frequency
+        int agreed_price_cents
+        string subscription_status
+        int auto_renew
+        int pending_plan_id FK
+        string pending_plan_effective_date
+        string created_at
+    }
+    SUBSCRIPTION_MEMBERS {
+        int subscription_member_id PK
+        int subscription_id FK
+        int member_id FK
+        string family_relationship
+        string joined_date
+        string left_date
+    }
+    INVOICES {
+        int invoice_id PK
+        int subscription_id FK
+        string billing_period_start
+        string billing_period_end
+        string issued_date
+        string due_date
+        int total_cents
+        int is_voided
+        string created_at
+    }
+    PAYMENTS {
+        int payment_id PK
+        int invoice_id FK
+        int recorded_by_staff_id FK
+        string payment_at
+        int amount_cents
+        string payment_method
+        string transaction_reference UK
+        string payment_result
+    }
+    COMMISSIONS {
+        int commission_id PK
+        int subscription_id FK,UK
+        int staff_id FK
+        int amount_cents
+        string commission_status
+        string created_at
+        string earned_at
+        string paid_at
+    }
+    MEMBERSHIP_REQUESTS {
+        int request_id PK
+        int subscription_id FK
+        int requested_by_member_id FK
+        string request_type
+        int requested_plan_id FK
+        string reason
+        string request_status
+        string submitted_at
+        int reviewed_by_staff_id FK
+        string reviewed_at
+        string effective_date
+    }
+    CHECK_INS {
+        int checkin_id PK
+        int member_id FK
+        int recorded_by_staff_id FK
+        string checkin_at
+        string checkout_at
+    }
+    MEMBERSHIP_PLANS ||--o{ SUBSCRIPTIONS : current_plan
+    MEMBERSHIP_PLANS o|--o{ SUBSCRIPTIONS : pending_plan
+    MEMBERS ||--o{ SUBSCRIPTIONS : primary_holder
+    STAFF ||--o{ SUBSCRIPTIONS : signs_up
+    SUBSCRIPTIONS ||--o{ SUBSCRIPTION_MEMBERS : has_roster_entries
+    MEMBERS ||--o{ SUBSCRIPTION_MEMBERS : joins_subscription
+    SUBSCRIPTIONS ||--o{ INVOICES : billed_by
+    INVOICES ||--o{ PAYMENTS : receives_payment_attempts
+    STAFF ||--o{ PAYMENTS : records_payments
+    SUBSCRIPTIONS ||--o| COMMISSIONS : earns_signup_commission
+    STAFF ||--o{ COMMISSIONS : credited_commission
+    SUBSCRIPTIONS ||--o{ MEMBERSHIP_REQUESTS : receives_requests
+    MEMBERS ||--o{ MEMBERSHIP_REQUESTS : submits_requests
+    MEMBERSHIP_PLANS o|--o{ MEMBERSHIP_REQUESTS : target_plan
+    STAFF o|--o{ MEMBERSHIP_REQUESTS : reviews_requests
+    MEMBERS ||--o{ CHECK_INS : checks_in
+    STAFF ||--o{ CHECK_INS : records_checkin
