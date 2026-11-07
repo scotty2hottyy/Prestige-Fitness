@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #13:** The SQLite schema, deterministic synthetic data, grading queries, regression tests, member profiles and subscription enrollment/lifecycle services are included. Web interfaces, login/role enforcement and billing/payment execution are **not implemented yet**.
+**Issue #14:** SQLite schema, deterministic data, grading SQL, regression tests, member/subscription services and dated family-roster management are included. Web interfaces, login/role enforcement, billing and check-in eligibility are **not implemented yet**.
 
 ## Requirements
 
@@ -172,6 +172,24 @@ Run the focused isolated tests:
 python -m unittest discover -s tests -p 'test_subscriptions.py' -v
 ```
 
+## Family roster management (Issue #14)
+
+`services/family_roster.py` provides transactional operations for existing family subscriptions:
+
+- `add_family_member(db, subscription_id, member_id, joined_date="YYYY-MM-DD", relationship="spouse"|"child"|"other")` adds an active-profile household member within plan capacity and prevents overlapping membership in another subscription.
+- `remove_family_member(db, subscription_id, member_id, left_date="YYYY-MM-DD")` closes the member's latest open roster interval. It **does not delete** that row; the specified date remains the final inclusive membership date.
+- `roster_on_date(db, subscription_id, on_date="YYYY-MM-DD")` returns rows effective on a given day, including the primary account holder. Historical rows are still accessible through `get_roster` in `services/subscriptions.py`.
+
+The primary account holder **cannot be removed** through roster operations, counts toward family plan capacity, and cannot be re-added as a dependent. The service counts future-dated members when validating capacity, permits a new enrollment only after the previous inclusive leave date, validates dates, and rolls back failed edits. An individual subscription does not accept additional members.
+
+**Authorization and eligibility boundary:** These are database services intended for staff-managed roster changes. Future routes must enforce the approved roles. `roster_on_date` establishes *roster membership only*, not entry permission: subscription status, paid-through coverage and 7-day overdue grace must be checked by the later eligibility service. No current service bypasses overdue access restrictions.
+
+Run focused isolated tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_family_roster.py' -v
+```
+
 ## Repository layout
 
 ```text
@@ -182,6 +200,7 @@ static/style.css           Minimal styling
 services/__init__.py       Business service package
 services/members.py        Member-profile CRUD and logical deactivation
 services/subscriptions.py  Subscription signup, roster, commission and lifecycle
+services/family_roster.py  Dated family seat and roster changes
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
@@ -195,6 +214,7 @@ tests/test_grading_queries.py Five-query integration tests
 tests/test_database_regression.py SQL integrity and rollback regression suite
 tests/test_members.py       Member-profile CRUD and history retention tests
 tests/test_subscriptions.py Subscription enrollment and lifecycle tests
+tests/test_family_roster.py Family capacity, overlap and historical roster tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
