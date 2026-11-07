@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #10:** Ten-table SQLite schema, connection helpers, deterministic synthetic data and five grading queries are included. Member/staff interfaces and business workflows are **not implemented yet**.
+**Issue #11:** Ten-table SQLite schema, connection helpers, deterministic synthetic data, five grading queries and integrity/regression tests are included. Member/staff interfaces and business workflows are **not implemented yet**.
 
 ## Requirements
 
@@ -113,6 +113,23 @@ Tests use their own temporary seeded database, not `database/demo.db`:
 python -m unittest discover -s tests -v
 ```
 
+## Database integrity and regression verification (Issue #11)
+
+Run the complete isolated test suite from the repository root:
+
+```bash
+source .venv/bin/activate
+python -m unittest discover -s tests -v
+```
+
+For the Issue #11 database-only regression checks:
+
+```bash
+python -m unittest discover -s tests -p 'test_database_regression.py' -v
+```
+
+`tests/test_database_regression.py` creates a fresh **temporary** database with the fixed 4402 seed. It checks all ten table counts and 17 foreign keys, SQLite integrity, unique/CHECK/FK rejection, primary holder and family capacity, the five SQL grading outputs, independent revenue/balance/attendance aggregation, and query behavior after reversible test mutations. The modifications are rolled back and the five original query results rechecked. The tests do not connect to or modify `database/demo.db` or the default application database.
+
 ## Repository layout
 
 ```text
@@ -131,6 +148,7 @@ tests/test_schema.py       SQLite schema constraint tests
 tests/test_connection.py   SQLite lifecycle, FK and index tests
 tests/test_seed_demo.py    Seed counts, reproducibility and business-case checks
 tests/test_grading_queries.py Five-query integration tests
+tests/test_database_regression.py SQL integrity and rollback regression suite
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
