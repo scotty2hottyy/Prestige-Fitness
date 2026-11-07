@@ -54,8 +54,13 @@ class GradingQueriesTests(unittest.TestCase):
 
     def test_q1_active_subscriptions(self):
         rows = self.db.execute(self.queries[0]).fetchall()
-        self.assertEqual(len(rows), 100)
-        self.assertEqual(len({r["subscription_id"] for r in rows}), 100)
+        # Six seeded subscriptions have no successful payment and are pending.
+        self.assertEqual(len(rows), 94)
+        self.assertEqual(len({r["subscription_id"] for r in rows}), 94)
+        self.assertEqual(self.db.execute(
+            "SELECT COUNT(*) FROM Subscriptions "
+            "WHERE subscription_status='pending'"
+        ).fetchone()[0], 6)
         self.assertTrue(all(r["primary_holder"] and r["plan_name"] for r in rows))
 
     def test_q2_family_roster(self):
