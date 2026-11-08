@@ -1,7 +1,49 @@
-/* Minimal starter styling; design work belongs to Issue #21. */
-:root { font-family: system-ui, -apple-system, sans-serif; color: #17253c; background: #f2f5f9; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; }
-.panel { max-width: 38rem; margin: 2rem; padding: 2.5rem; background: white; border-radius: 1rem; box-shadow: 0 8px 35px #17253c16; }
-.eyebrow { font-size: .8rem; text-transform: uppercase; letter-spacing: .12em; color: #52657e; }
-h1 { margin-bottom: .25rem; }
-.note { color: #52657e; }
+/* Shared staff interface (Issue #21) */
+:root { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #19273d; background: #f3f5f9; }
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; }
+.shell { min-height: 100vh; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
+.sidebar { background: #152b4b; color: #d6e0ef; padding: 2rem 1.25rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.brand { font-size: 1.4rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -.04em; }
+.brand span { color: #84d4ca; }
+.eyebrow { font-size: .73rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #65809f; }
+.sidebar .eyebrow { color: #a9bfd8; }
+.sidebar nav { display: grid; gap: .45rem; }
+.nav-link { display: block; padding: .8rem .9rem; border-radius: .6rem; text-decoration: none; color: #dbe7f4; font-weight: 550; }
+.nav-link:hover, .nav-link:focus-visible { background: #27476d; }
+.nav-link.current { background: #dcf7f2; color: #153b47; }
+.sidebar-note { margin-top: auto; font-size: .8rem; color: #b2c4d8; }
+.workspace { width: 100%; min-width: 0; max-width: 1300px; padding: 2.8rem clamp(1rem, 5vw, 4.5rem); }
+.page-header { margin-bottom: 2rem; }
+h1 { font-size: clamp(2rem, 4vw, 3rem); line-height: 1.1; margin: .4rem 0; }
+.subtitle, .hint { color: #576a84; }
+.subtitle { font-size: 1.06rem; }
+.panel, .filters, .notice, .error { background: white; border: 1px solid #dce3ef; border-radius: .8rem; padding: 1.4rem; margin-bottom: 1.2rem; }
+.panel { box-shadow: 0 4px 22px #19273d0b; }
+.panel-top { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; }
+.panel-top h2 { font-size: 1.12rem; }
+.panel-top p, .hint { font-size: .87rem; }
+.table-scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .9rem; }
+th { color: #52657e; font-weight: 650; background: #f3f6fa; }
+th, td { padding: .85rem .8rem; border-bottom: 1px solid #e6eaf1; }
+tbody tr:hover { background: #f8fafc; }
+.filters > label { display: block; font-weight: 650; margin-bottom: .7rem; }
+.filter-row { display: flex; align-items: center; flex-wrap: wrap; gap: .8rem; }
+input[type=search] { min-width: min(100%, 320px); flex: 1; padding: .72rem .85rem; border: 1px solid #a9b8cb; border-radius: .45rem; font: inherit; }
+.checkbox { display: flex; align-items: center; gap: .4rem; font-size: .87rem; }
+button { background: #1c456b; color: #fff; border: 0; border-radius: .45rem; padding: .75rem 1.1rem; font: inherit; cursor: pointer; }
+button:hover { background: #103252; }
+.notice { border-left: 4px solid #4d89ac; }
+.error { border-left: 4px solid #ad3f42; color: #8a292b; }
+.empty { color: #66788f; }
+a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #15978b; outline-offset: 2px; }
+@media (max-width: 720px) {
+  .shell { display: block; }
+  .sidebar { padding: 1rem; gap: .7rem; }
+  .sidebar nav { display: flex; gap: .35rem; overflow-x: auto; }
+  .nav-link { white-space: nowrap; }
+  .sidebar-note { display: none; }
+  .workspace { padding: 1.5rem 1rem; }
+  .panel-top { display: block; }
+}
