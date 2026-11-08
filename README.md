@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #19:** Database services now include primary-holder membership requests, manager approval/rejection, scheduled plan changes, invoice generation, payments and commissions. Web interfaces, simulated login/route authorization, commission payouts and check-in eligibility are **not implemented yet**.
+**Issue #20:** Database services now cover member/subscription and family rosters, billing/payments, signup commissions, primary-holder requests and manager review, plus **paid-access eligibility and check-in/check-out attendance**. Web interfaces, simulated login/route authorization, automated paid-through calculations, and commission payouts are **not implemented yet**.
 
 ## Requirements
 
@@ -273,6 +273,24 @@ Run focused tests:
 python -m unittest discover -s tests -p 'test_membership_reviews.py' -v
 ```
 
+## Check-in eligibility and attendance (Issue #20)
+
+`services/attendance.py` adds `checkin_eligibility(db, member_id, on_date="YYYY-MM-DD")`, `record_checkin(db, member_id, recorded_by_staff_id=..., checkin_at="YYYY-MM-DDTHH:MM:SSZ")`, `record_checkout(db, checkin_id, recorded_by_staff_id=..., checkout_at="YYYY-MM-DDTHH:MM:SSZ")`, `get_checkin(db, checkin_id)`, and `attendance_history(db, member_id)`.
+
+Admission requires an active member profile; membership in the subscription's primary/family roster on that **inclusive** date; active subscription status within its start/end dates; and **paid_through_date covering that day**. A suspended or expired subscription is denied. Turning off `auto_renew` (including after approved cancellation) does **not** by itself remove already-paid access. Previously closed roster entries and expired coverage do not grant access.
+
+**Overdue policy:** An outstanding invoice does not block entry through its due date or its next **seven full calendar grace days**. An unresolved positive balance blocks starting the **eighth day after due_date** (due November 10 → allowed through November 17; denied November 18), even for a partially paid invoice. Failed payments do not reduce balances; voided invoices do not contribute debt. Settling the balance removes that restriction, subject to other eligibility checks. No staff/manager override is permitted.
+
+**Outstanding policy decision:** The design does not specify never-paid initial signup access or when `paid_through_date` advances after partial/full payment. To avoid inventing access entitlement, this service requires **an explicit valid paid-through date**, even within invoice grace, and never automatically modifies it. This conservative behavior requires owner approval or a later revision before a complete end-user workflow is claimed. This service also does not automatically transition subscription status to active after payment.
+
+Check-in and check-out require an active recording employee, use database transactions, and reject duplicate open visits, reverse timestamps or repeated checkout. Historical attendance is retained when a member deactivates. Staff roles and member identity still require enforcement by future Flask routes, not production authentication.
+
+Run isolated tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_attendance.py' -v
+```
+
 ## Repository layout
 
 ```text
@@ -289,6 +307,7 @@ services/payments.py       Simulated payment attempts and payment history
 services/commissions.py    Signup commission earning and cancellation handling
 services/membership_requests.py Primary-holder change request submission/history
 services/membership_reviews.py  Manager review and scheduled plan changes
+services/attendance.py        Check-in eligibility and attendance history
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
@@ -308,6 +327,7 @@ tests/test_payments.py      Payment partial/full/failure and overpay tests
 tests/test_commissions.py   Commission snapshots, earning and cancel-policy tests
 tests/test_membership_requests.py Primary-holder and conflict request tests
 tests/test_membership_reviews.py Manager approvals, scheduled changes and rollback tests
+tests/test_attendance.py      Grace periods, roster dates, paid access and check-out tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
