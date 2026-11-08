@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block title %}Member #{{ member.member_id }}{% endblock %}
+{% block heading %}{{ member.first_name }} {{ member.last_name }}{% endblock %}
+{% block subtitle %}Member #{{ member.member_id }} · {{ member.profile_status }}{% endblock %}
+{% block content %}
+  <p><a href="{{ url_for('members') }}">Back to member directory</a></p>
+  {% if member.profile_status == "inactive" %}<div class="notice" role="status">This member is inactive. Their historical records are retained.</div>{% endif %}
+  <section class="panel" aria-label="Member profile">
+    <h2>Profile details</h2>
+    <dl class="profile-details">
+    {% for name, label, required, input_type in fields %}
+      <div><dt>{{ label }}</dt><dd>{{ member[name] or "—" }}</dd></div>
+    {% endfor %}
+    </dl>
+    <p><strong>Registered:</strong> {{ member.registered_at }}</p>
+    <p><strong>Profile status:</strong> {{ member.profile_status }}</p>
+  </section>
+  {% if member.profile_status == "active" %}
+    <div class="member-actions">
+      <a class="action-link" href="{{ url_for('member_edit', member_id=member.member_id) }}">Edit profile</a>
+      <form class="deactivate-form" method="post" action="{{ url_for('member_deactivate', member_id=member.member_id) }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <label class="checkbox"><input type="checkbox" name="confirm" value="yes" required> Confirm deactivation (preserves history)</label>
+        <button class="danger" type="submit">Deactivate member</button>
+      </form>
+    </div>
+  {% endif %}
+  <p class="hint">Local demonstration only. Authentication and role selection are not yet implemented.</p>
+{% endblock %}
