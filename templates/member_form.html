@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}{{ "Register member" if mode == "new" else "Edit member" }}{% endblock %}
+{% block heading %}{{ "Register member" if mode == "new" else "Edit member #" ~ member.member_id }}{% endblock %}
+{% block subtitle %}Staff member profile form · Local demonstration{% endblock %}
+{% block content %}
+  <p><a href="{{ url_for('members') }}">Back to member directory</a></p>
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  <form class="panel member-form" method="post" action="{{ url_for('member_new') if mode == 'new' else url_for('member_edit', member_id=member.member_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <div class="member-form-grid">
+    {% for name, label, required, input_type in fields %}
+      <div class="form-field">
+        <label for="field-{{ name }}">{{ label }}{% if required %} <span aria-hidden="true">*</span>{% endif %}</label>
+        <input id="field-{{ name }}" name="{{ name }}" type="{{ input_type }}"
+          value="{{ values.get(name) or '' }}" maxlength="255"
+          {% if required %}required{% endif %}
+          {% if name == 'email' %}autocomplete="email"{% endif %}>
+      </div>
+    {% endfor %}
+    </div>
+    <p class="hint">Required fields are marked *. Validation is performed on the server.</p>
+    <div class="form-actions">
+      <button type="submit">{{ "Register member" if mode == "new" else "Save changes" }}</button>
+      {% if mode == "edit" %}<a href="{{ url_for('member_detail', member_id=member.member_id) }}">Cancel</a>{% endif %}
+    </div>
+  </form>
+{% endblock %}
