@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #21:** Five shared **read-only Flask staff pages** (overview, members, subscriptions, billing, attendance) now expose safe database summaries, shared navigation and member search. The existing database services remain available. Full browser editing/transaction workflows (Issues #22–#25), simulated login/role selection, automated paid-through calculations and commission payouts are **not implemented yet**.
+**Issue #22:** Five shared Flask staff pages now include **member registration, search, profile editing and soft-deactivation forms**, using the existing member service. Subscription/family, billing and attendance pages remain read-only (Issues #23–#25). Simulated login/role selection, automated paid-through calculations and commission payouts are **not implemented yet**.
 
 ## Requirements
 
@@ -47,6 +47,27 @@ ssh -L 5000:127.0.0.1:5000 scott@skynetserver
 ```
 
 Then use `http://127.0.0.1:5000/` on the Mac. The SSH hostname must resolve from the Mac; otherwise use the verified SSH host or IP. Stop the server with Ctrl+C.
+
+## Member management interface (Issue #22)
+
+On the local Flask server, open `/members`. Staff demonstration workflows now support:
+
+- **Register:** `/members/new` provides a complete form for required name, date of birth and email, plus optional contact/address/emergency contact. After valid registration, redirect to the new profile.
+- **Search:** `/members` uses the existing parameterized member search. Each displayed member ID links to their detail page; the checkbox includes inactive accounts.
+- **View/edit:** `/members/<member_id>` displays a saved profile and links to `/members/<member_id>/edit`. Server-side validation uses `services.members.update_member`; duplicate emails, invalid dates, missing names and oversized input produce errors without changing the original record.
+- **Deactivate:** An explicit confirmation and POST to `/members/<member_id>/deactivate` soft-deactivates an account. Existing subscriptions, billing records and history remain intact. Inactive profiles can still be viewed, but the demo form does not edit or reactivate them.
+
+All form submissions use validated field allowlists, server-side domain checks, and an app-session anti-CSRF token. On app restart, the ephemeral local-demo session key changes and existing forms must be reloaded. Every database connection is closed, database queries use the existing parameterized member service, and GET does not create or seed a database. Unknown member IDs return 404; missing database setup returns 503.
+
+**Important access limitation:** Simulated staff login/role selection is not implemented yet. These routes are **not authenticated staff-only endpoints**; session form tokens protect against cross-site form submissions but do not establish identity or authorization. Keep Flask bound to localhost and use only synthetic demonstration data. Do **not** expose these write routes to the LAN/internet or real member information. Other staff transaction workflows remain in Issues #23–#25. Physical deletion is intentionally unsupported; the approved lifecycle uses deactivation instead.
+
+Run focused tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_member_interface.py' -v
+```
+
+**Browser verification evidence:** Visit `/members`, register a fictional member, edit its profile and then deactivate it. Capture screenshots showing the search results, editable form, saved profile and inactive status for the Issue #22 acceptance checklist. Automated tests cover these flows; no screenshots were claimed or created by the GitHub file commits.
 
 ## Shared staff interface shell (Issue #21)
 
