@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #20:** Database services now cover member/subscription and family rosters, billing/payments, signup commissions, primary-holder requests and manager review, plus **paid-access eligibility and check-in/check-out attendance**. Web interfaces, simulated login/route authorization, automated paid-through calculations, and commission payouts are **not implemented yet**.
+**Issue #21:** Five shared **read-only Flask staff pages** (overview, members, subscriptions, billing, attendance) now expose safe database summaries, shared navigation and member search. The existing database services remain available. Full browser editing/transaction workflows (Issues #22–#25), simulated login/role selection, automated paid-through calculations and commission payouts are **not implemented yet**.
 
 ## Requirements
 
@@ -47,6 +47,30 @@ ssh -L 5000:127.0.0.1:5000 scott@skynetserver
 ```
 
 Then use `http://127.0.0.1:5000/` on the Mac. The SSH hostname must resolve from the Mac; otherwise use the verified SSH host or IP. Stop the server with Ctrl+C.
+
+## Shared staff interface shell (Issue #21)
+
+Launch with `python app.py`, then open the local Flask site. Five read-only pages share an accessible responsive layout, navigation, data tables, and validation messages:
+
+| Page | URL | Current functionality |
+|---|---|---|
+| Overview | `/` | Totals for members, subscriptions, invoices, payment attempts, visits |
+| Members | `/members` | Search by name, email or ID; optional inactive profiles; first 50 matches |
+| Subscriptions | `/subscriptions` | Recent subscriptions, primary holder, plan, status and frequency |
+| Billing | `/billing` | Invoice totals, successful paid amounts and outstanding balances, excluding voided debt |
+| Attendance | `/attendance` | Recent check-in and check-out times and member names |
+
+**Database source:** The web application reads `database/prestige_fitness.db` by default or a selected path passed to `create_app(database_path=...)` for tests. It **never seeds, resets, or initializes** a database through GET requests. If no initialized database exists, the UI displays a setup notice or useful database error without writing data. For a disposable demo database in a standalone local Python launcher, construct `create_app(database_path="database/demo.db")` after generating the demo with the documented seed command; no setting or environment override is implied for `python app.py`.
+
+Member search is the existing parameterized `services.members.search_members` operation, with a 100-character server-side limit, escaped output, and a maximum of 50 results. Page queries are fixed SQL with no user-interpolated table names, WHERE clauses or sort keys. No user-provided card/bank details are accepted or stored.
+
+**Scope boundary:** These GET pages are **not authenticated** and must be used only for the local fictional database demo; do not expose the starter app publicly or connect it to actual member records. Member CRUD, subscription/family editing, payment entry, check-in forms and role-specific navigation belong to later issues. All POST requests to these read-only pages return 405. The five pages are a common shell, not five completed transactional interfaces.
+
+Focused tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_staff_layout.py' -v
+```
 
 ## Test
 
