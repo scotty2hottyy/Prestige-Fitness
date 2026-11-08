@@ -6,7 +6,7 @@ cancels coverage or approves anything. Staff review belongs to Issue #19.
 from datetime import datetime
 
 from database.connection import transaction
-from services.subscriptions import _date, _id, get_subscription
+from services.subscriptions import _id, get_subscription
 
 
 class MembershipRequestError(ValueError):
