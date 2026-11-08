@@ -177,9 +177,11 @@ def apply_scheduled_plan(
         )
         db.execute(
             "UPDATE Subscriptions SET plan_id=?,agreed_price_cents=?,"
+            "next_billing_date=?,"
             "pending_plan_id=NULL,pending_plan_effective_date=NULL "
             "WHERE subscription_id=?",
-            (plan["plan_id"], amount, subscription_id),
+            (plan["plan_id"], amount,
+             (end + timedelta(days=1)).isoformat(), subscription_id),
         )
         invoice_id = cursor.lastrowid
     return {
