@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #18:** Member/subscription/family services, invoices, simulated payments, signup commissions and primary-holder membership change requests are implemented as database services. Web interfaces, login/role enforcement, manager approval/application of requests, commission payouts and check-in eligibility are **not implemented yet**.
+**Issue #19:** Database services now include primary-holder membership requests, manager approval/rejection, scheduled plan changes, invoice generation, payments and commissions. Web interfaces, simulated login/route authorization, commission payouts and check-in eligibility are **not implemented yet**.
 
 ## Requirements
 
@@ -256,6 +256,23 @@ Run isolated tests:
 python -m unittest discover -s tests -p 'test_membership_requests.py' -v
 ```
 
+## Manager review and subscription changes (Issue #19)
+
+`services/membership_reviews.py` implements two database-layer operations using the existing ten-table schema:
+
+- `review_membership_request(db, request_id, reviewed_by_staff_id=..., decision="approved"|"rejected", reviewed_at="YYYY-MM-DDTHH:MM:SSZ")` validates an **active manager** (`Staff.role='manager'`), and changes exactly one previously pending request to approved or rejected, with reviewer and review timestamp. A rejected request leaves the subscription unchanged. An approved upgrade/downgrade schedules `pending_plan_id` and `pending_plan_effective_date` using the recorded `Subscriptions.next_billing_date`. It **does not** immediately change the plan, price, invoices, or access. Approval is rejected without a valid future next billing date, if the destination plan is unavailable, or if the family roster would exceed plan capacity. A front-desk employee or inactive manager cannot approve/reject.
+- `apply_scheduled_plan(db, subscription_id, effective_date="YYYY-MM-DD", period_end="YYYY-MM-DD", issued_date="YYYY-MM-DD", due_date="YYYY-MM-DD")` atomically changes the plan and agreed price **on the exact approved next billing date**, creates the first invoice for that new full monthly/annual inclusive period at the destination plan's then-current price, clears the scheduled change, and moves `next_billing_date` to the day after the new invoice ends. The operation rejects conflicting periods, invalid dates, unavailable plans, or insufficient roster seats, and rolls back every write on failure. Earlier invoices, original signup staff attribution, and the original signup commission remain unchanged. The 29th–31st billing-date convention is still unresolved and blocked by the existing billing-period validator.
+
+**Cancellation approval** sets `auto_renew=0` but does not immediately change `subscription_status`, `paid_through_date`, existing payment debt or commission state; already-paid access is not revoked solely for cancellation. This intentionally differs from immediate terminal status cancellation, which is a separate lifecycle operation. Future renewal billing must respect `auto_renew`.
+
+**Role boundary:** These functions validate staff role and ID in the database, but are not an authentication system. Future Flask routes must enforce simulated login identity/roles before passing a staff ID. Full payment, access eligibility, and renewal schedulers remain outside this issue.
+
+Run focused tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_membership_reviews.py' -v
+```
+
 ## Repository layout
 
 ```text
@@ -271,6 +288,7 @@ services/billing.py        Idempotent invoices and derived account balances
 services/payments.py       Simulated payment attempts and payment history
 services/commissions.py    Signup commission earning and cancellation handling
 services/membership_requests.py Primary-holder change request submission/history
+services/membership_reviews.py  Manager review and scheduled plan changes
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
@@ -289,6 +307,7 @@ tests/test_billing.py       Invoice generation, idempotence and balance tests
 tests/test_payments.py      Payment partial/full/failure and overpay tests
 tests/test_commissions.py   Commission snapshots, earning and cancel-policy tests
 tests/test_membership_requests.py Primary-holder and conflict request tests
+tests/test_membership_reviews.py Manager approvals, scheduled changes and rollback tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
