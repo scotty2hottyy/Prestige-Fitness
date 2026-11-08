@@ -7,7 +7,7 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #17:** Member/subscription/family services, invoice generation, simulated payments, commission earning/cancellation policy, derived balances, grading SQL and regression tests are included. Web interfaces, login/role enforcement, commission payouts and check-in eligibility are **not implemented yet**.
+**Issue #18:** Member/subscription/family services, invoices, simulated payments, signup commissions and primary-holder membership change requests are implemented as database services. Web interfaces, login/role enforcement, manager approval/application of requests, commission payouts and check-in eligibility are **not implemented yet**.
 
 ## Requirements
 
@@ -238,6 +238,24 @@ Focused verification:
 python -m unittest discover -s tests -p 'test_commissions.py' -v
 ```
 
+## Primary-holder membership change requests (Issue #18)
+
+`services/membership_requests.py` supplies three storage-layer functions:
+
+- `submit_membership_request(db, subscription_id, requested_by_member_id=..., request_type="upgrade"|"downgrade"|"cancellation", submitted_at="YYYY-MM-DDTHH:MM:SSZ", requested_plan_id=..., reason=None)`: creates a **pending** request only when the requester is the subscription's **primary_member_id**. Cancellations must omit `requested_plan_id`; plan changes must specify a distinct available plan. Upgrade/downgrade is classified by the **current catalog prices** for the subscription billing frequency, without repricing the agreement until staff approval.
+- `get_membership_request(db, request_id)`: reads a request in **pending**, **approved**, or **rejected** status, including the submitted timestamp and any review attribution.
+- `list_membership_requests(db, subscription_id)`: returns all historical requests, ordered by submission time and ID. Approved/rejected requests are retained.
+
+Only **one pending request** per subscription is permitted; a duplicate or conflicting request (e.g. simultaneous upgrade and cancellation) is rejected transactionally. Further requests are blocked when a prior approved plan change is already scheduled, when the subscription is canceled/expired, or when cancellation requests would disable renewal that is already off. Family dependents and unrelated members cannot submit requests for a primary holder. Submitting a request **never changes plan, pricing, status, renewal, access or commission state**.
+
+**Scope:** Actual manager review, approval/rejection writes, review audit fields and applying a change to the subscription are reserved for **Issue #19**. The tests read example approved/rejected records but do not expose any member-facing approval operation. Future web routes must enforce role/identity selection; this is not production authentication.
+
+Run isolated tests:
+
+```bash
+python -m unittest discover -s tests -p 'test_membership_requests.py' -v
+```
+
 ## Repository layout
 
 ```text
@@ -252,6 +270,7 @@ services/family_roster.py  Dated family seat and roster changes
 services/billing.py        Idempotent invoices and derived account balances
 services/payments.py       Simulated payment attempts and payment history
 services/commissions.py    Signup commission earning and cancellation handling
+services/membership_requests.py Primary-holder change request submission/history
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
@@ -269,6 +288,7 @@ tests/test_family_roster.py Family capacity, overlap and historical roster tests
 tests/test_billing.py       Invoice generation, idempotence and balance tests
 tests/test_payments.py      Payment partial/full/failure and overpay tests
 tests/test_commissions.py   Commission snapshots, earning and cancel-policy tests
+tests/test_membership_requests.py Primary-holder and conflict request tests
 docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
