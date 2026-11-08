@@ -47,3 +47,19 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
   .workspace { padding: 1.5rem 1rem; }
   .panel-top { display: block; }
 }
+
+/* Issue #22: member management forms and profile */
+.member-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 1.15rem; }
+.form-field { display: flex; flex-direction: column; gap: .4rem; }
+.form-field label { font-size: .9rem; font-weight: 650; }
+.form-field input { width: 100%; padding: .73rem .8rem; border: 1px solid #a9b8cb; border-radius: .45rem; font: inherit; }
+.form-actions, .member-actions { display: flex; gap: 1rem; align-items: center; flex-wrap: wrap; margin-top: 1.3rem; }
+.action-link { display: inline-block; padding: .73rem 1rem; border-radius: .45rem; background: #1c456b; color: white; text-decoration: none; }
+.action-link:hover { background: #103252; }
+.profile-details { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 1rem; }
+.profile-details div { border-bottom: 1px solid #e6eaf1; padding-bottom: .7rem; }
+.profile-details dt { font-size: .8rem; color: #576a84; }
+.profile-details dd { margin: .25rem 0 0; overflow-wrap: anywhere; }
+.deactivate-form { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
+button.danger { background: #983c40; }
+button.danger:hover { background: #71262b; }
