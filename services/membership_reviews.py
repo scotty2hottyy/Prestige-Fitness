@@ -55,7 +55,10 @@ def review_membership_request(
     Approved cancellation turns off renewal, preserving paid-through access.
     """
     request_id = _id(request_id, "request_id")
-    reviewed_at = _timestamp(reviewed_at, "reviewed_at")
+    try:
+        reviewed_at = _timestamp(reviewed_at, "reviewed_at")
+    except MembershipRequestError as exc:
+        raise ReviewRuleError(str(exc)) from exc
     if decision not in ("approved", "rejected"):
         raise ReviewRuleError("decision must be approved or rejected")
     with transaction(db):
