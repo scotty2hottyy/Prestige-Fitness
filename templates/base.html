@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Prestige Fitness{% endblock %} · Prestige Fitness</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" aria-label="Application navigation">
+      <a class="brand" href="{{ url_for('overview') }}">Prestige<span>Fitness</span></a>
+      <p class="eyebrow">Prestige Worldwide · CSC 4402</p>
+      <nav aria-label="Staff pages">
+      {% for href, label in nav %}
+        <a href="{{ href }}" class="nav-link{% if request.path == href %} current{% endif %}"
+           {% if request.path == href %}aria-current="page"{% endif %}>{{ label }}</a>
+      {% endfor %}
+      </nav>
+      <p class="sidebar-note">Local demonstration · Read-only staff shell</p>
+    </aside>
+    <main id="main-content" class="workspace">
+      <header class="page-header">
+        <p class="eyebrow">Gym Membership Management</p>
+        <h1>{% block heading %}{% endblock %}</h1>
+        <p class="subtitle">{% block subtitle %}{% endblock %}</p>
+      </header>
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</body>
+</html>
