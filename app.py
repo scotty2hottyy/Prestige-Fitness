@@ -1,18 +1,20 @@
 """Prestige Fitness shared Flask staff interface shell (Issue #21).
 
-Five read-only staff pages: overview, members, subscriptions, billing,
-attendance. Their write workflows and simulated login are later issues.
+Five staff pages share a shell; member CRUD is supported via local demo forms.
+Other staff workflows and simulated login are later issues.
 No database is initialized, overwritten, or seeded from an HTTP request.
 """
 import os
 from contextlib import closing
 from pathlib import Path
 import sqlite3
+import secrets
 
 from flask import Flask, render_template, request
 
 from database.connection import DEFAULT_DB_PATH, connect_database
 from services.members import search_members
+from member_routes import register_member_routes
 
 
 PAGES = {
@@ -32,6 +34,8 @@ NAVIGATION = (
 def create_app(database_path=None):
     """App factory; optionally point the read-only UI at an existing test DB."""
     application = Flask(__name__)
+    # Ephemeral local-demo session key; restart expires existing form tokens.
+    application.secret_key = secrets.token_hex(32)
     application.config["DATABASE_PATH"] = str(
         DEFAULT_DB_PATH if database_path is None else database_path
     )
@@ -167,6 +171,7 @@ def create_app(database_path=None):
     def attendance():
         return render_page("attendance")
 
+    register_member_routes(application, NAVIGATION)
     return application
 
 
