@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{{ title }}{% endblock %}
+{% block subtitle %}{{ subtitle }}{% endblock %}
+{% block content %}
+  {% if notice %}<div class="notice" role="status">{{ notice }}</div>{% endif %}
+  {% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+  {% if page == "members" %}
+  <form class="filters" method="get" action="{{ url_for('members') }}" role="search">
+    <label for="member-query">Search name, email or member ID</label>
+    <div class="filter-row">
+      <input id="member-query" type="search" name="q" maxlength="100"
+        value="{{ query }}" placeholder="Search members" aria-describedby="search-help">
+      <label class="checkbox"><input type="checkbox" name="inactive" value="1"
+        {% if include_inactive %}checked{% endif %}> Include inactive</label>
+      <button type="submit">Search</button>
+    </div>
+    <p id="search-help" class="hint">Read-only search. Registration, editing and deactivation follow in Issue #22.</p>
+  </form>
+  {% endif %}
+  <section class="panel" aria-label="{{ title }} records">
+    <div class="panel-top">
+      <h2>{{ title }}{% if page == "overview" %} totals{% endif %}</h2>
+      <p>{% if count is not none %}{{ count }} matching records{% else %}Showing up to 50 recent records{% endif %}</p>
+    </div>
+    {% if rows %}
+    <div class="table-scroll"><table>
+      <thead><tr>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}</tr></thead>
+      <tbody>{% for record in rows %}<tr>{% for value in record %}<td>{{ value if value is not none else "—" }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+    </table></div>
+    {% elif not error and not notice %}
+    <p class="empty">No matching records.</p>
+    {% endif %}
+  </section>
+  <p class="hint">These pages display existing database records only. Editing and transaction forms will be added in their dedicated issues. This is not authenticated access.</p>
+{% endblock %}
