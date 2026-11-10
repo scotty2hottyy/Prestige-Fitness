@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}My Attendance · Prestige Fitness{% endblock %}
+{% block eyebrow %}Gym Member Portal{% endblock %}
+{% block heading %}My Attendance Record{% endblock %}
+{% block subtitle %}Personal gym check-in and visit history{% endblock %}
+
+{% block content %}
+<section class="panel" aria-label="Visit History">
+  <div class="panel-top">
+    <h2>Completed & Active Visits</h2>
+    <p>{{ visits|length }} total visit(s)</p>
+  </div>
+  {% if visits %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Visit #</th>
+          <th>Check-in Date & Time (UTC)</th>
+          <th>Check-out Date & Time (UTC)</th>
+          <th>Duration</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in visits %}
+        <tr>
+          <td>#{{ v.checkin_id }}</td>
+          <td>{{ v.checkin_at }}</td>
+          <td>{{ v.checkout_at or "Currently in gym" }}</td>
+          <td>
+            {% if v.checkout_at %}
+              Completed visit
+            {% else %}
+              <span class="status-badge status-active">Active</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No attendance records found.</p>
+  {% endif %}
+</section>
+{% endblock %}

@@ -1,0 +1,96 @@
+{% extends "base.html" %}
+{% block title %}Create User · Prestige Fitness{% endblock %}
+{% block eyebrow %}Administrator Controls{% endblock %}
+{% block heading %}Create User Account{% endblock %}
+{% block subtitle %}Provision a new user account with secure credentials and assigned role{% endblock %}
+
+{% block content %}
+{% if error %}
+<div class="error" role="alert">{{ error }}</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('admin.user_new') }}" class="panel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is callable else csrf_token }}">
+
+  <h2>Account Credentials & Role</h2>
+
+  <div class="member-form-grid">
+    <div class="form-field">
+      <label for="username">Username (required)</label>
+      <input
+        id="username"
+        type="text"
+        name="username"
+        value="{{ values.username or '' }}"
+        required
+        pattern="^[a-zA-Z0-9_\-\.]{3,30}$"
+        placeholder="e.g. jdoe_staff"
+      >
+      <span class="hint">3-30 letters, numbers, hyphens, dots or underscores</span>
+    </div>
+
+    <div class="form-field">
+      <label for="email">Email Address (required)</label>
+      <input
+        id="email"
+        type="email"
+        name="email"
+        value="{{ values.email or '' }}"
+        required
+        placeholder="e.g. jdoe@prestige.example"
+      >
+    </div>
+
+    <div class="form-field">
+      <label for="password">Initial Password (required)</label>
+      <input
+        id="password"
+        type="password"
+        name="password"
+        required
+        minlength="8"
+        placeholder="At least 8 characters"
+      >
+    </div>
+
+    <div class="form-field">
+      <label for="role">Account Role (required)</label>
+      <select id="role" name="role" required class="form-select">
+        <option value="">Select a role...</option>
+        <option value="admin" {% if values.role == 'admin' %}selected{% endif %}>Admin — Full access, user management, system settings</option>
+        <option value="staff" {% if values.role == 'staff' %}selected{% endif %}>Staff — Member management, subscriptions, billing, attendance</option>
+        <option value="user" {% if values.role == 'user' %}selected{% endif %}>User — Gym member portal only (own records)</option>
+      </select>
+    </div>
+
+    <div class="form-field" id="staff-field">
+      <label for="staff_id">Link to Staff Record (for Staff/Admin accounts)</label>
+      <select id="staff_id" name="staff_id" class="form-select">
+        <option value="">None (Standalone)</option>
+        {% for s in staff_list %}
+        <option value="{{ s.staff_id }}" {% if values.staff_id == s.staff_id|string %}selected{% endif %}>
+          #{{ s.staff_id }} — {{ s.first_name }} {{ s.last_name }} ({{ s.role|title }}) - {{ s.email }}
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="form-field" id="member-field">
+      <label for="member_id">Link to Member Record (for Member User accounts)</label>
+      <select id="member_id" name="member_id" class="form-select">
+        <option value="">None</option>
+        {% for m in member_list %}
+        <option value="{{ m.member_id }}" {% if values.member_id == m.member_id|string %}selected{% endif %}>
+          #{{ m.member_id }} — {{ m.first_name }} {{ m.last_name }} ({{ m.email }})
+        </option>
+        {% endfor %}
+      </select>
+    </div>
+  </div>
+
+  <div class="form-actions">
+    <button type="submit">Create Account</button>
+    <a href="{{ url_for('admin.user_list') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

@@ -18,6 +18,14 @@ class StaffLayoutTests(unittest.TestCase):
         self.app = create_app(database_path=self.path)
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
+        self.login(self.client)
+
+    def login(self, client, role="staff"):
+        with client.session_transaction() as sess:
+            sess["user_id"] = 1
+            sess["username"] = "staff_demo"
+            sess["role"] = role
+            sess["staff_id"] = 1
 
     def test_all_five_pages_accessible_with_navigation(self):
         for endpoint, label in (
@@ -94,6 +102,7 @@ class StaffLayoutTests(unittest.TestCase):
     def test_missing_database_does_not_create_file(self):
         missing = Path(self.temp.name) / "never-created.db"
         client = create_app(database_path=missing).test_client()
+        self.login(client)
         response = client.get("/")
         self.assertEqual(response.status_code, 200)
         self.assertIn(b"No application database found", response.data)
@@ -103,6 +112,7 @@ class StaffLayoutTests(unittest.TestCase):
         empty = Path(self.temp.name) / "empty.db"
         empty.touch()
         client = create_app(database_path=empty).test_client()
+        self.login(client)
         response = client.get("/members")
         self.assertEqual(response.status_code, 503)
         self.assertIn(b"database could not be read", response.data)

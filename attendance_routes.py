@@ -12,6 +12,7 @@ import sqlite3
 
 from flask import abort, redirect, render_template, request, session, url_for
 
+from auth_routes import login_required, role_required
 from database.connection import connect_database
 from services.attendance import (
     AttendanceNotFoundError,
@@ -29,6 +30,8 @@ from services.members import (
 
 
 def _token():
+    if "_csrf_token" in session:
+        return session["_csrf_token"]
     if "_attendance_csrf" not in session:
         session["_attendance_csrf"] = secrets.token_hex(32)
     return session["_attendance_csrf"]
@@ -36,7 +39,11 @@ def _token():
 
 def _validate_token():
     supplied = request.form.get("csrf_token", "")
-    if not supplied or not hmac.compare_digest(_token(), supplied):
+    token = _token()
+    valid = bool(supplied and hmac.compare_digest(token, supplied))
+    if not valid and "_csrf_token" in session:
+        valid = bool(supplied and hmac.compare_digest(session["_csrf_token"], supplied))
+    if not valid:
         abort(400, description="Form expired or invalid; reload the page and retry.")
 
 
@@ -125,6 +132,8 @@ def register_attendance_routes(app, nav):
             
             
     @app.get("/attendance")
+    @login_required
+    @role_required("admin", "staff")
     def attendance():
         raw_member_id = request.args.get("member_id")
         try:
@@ -141,6 +150,8 @@ def register_attendance_routes(app, nav):
         )
 
     @app.post("/attendance/checkin")
+    @login_required
+    @role_required("admin", "staff")
     def attendance_checkin():
         _validate_token()
         query = request.form.get("q", "").strip()
@@ -186,6 +197,8 @@ def register_attendance_routes(app, nav):
         )
 
     @app.post("/attendance/checkout")
+    @login_required
+    @role_required("admin", "staff")
     def attendance_checkout():
         _validate_token()
         query = request.form.get("q", "").strip()

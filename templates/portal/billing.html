@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}My Billing · Prestige Fitness{% endblock %}
+{% block eyebrow %}Gym Member Portal{% endblock %}
+{% block heading %}My Invoices & Billing{% endblock %}
+{% block subtitle %}Review invoice history, payments, and balances{% endblock %}
+
+{% block content %}
+<section class="panel">
+  <div class="panel-top">
+    <h2>Account Summary</h2>
+    <p>
+      Total Outstanding: 
+      <strong style="color: {{ '#ad3f42' if total_balance > 0 else '#15978b' }}; font-size: 1.1rem;">
+        ${{ "%.2f"|format(total_balance / 100) }}
+      </strong>
+    </p>
+  </div>
+  <p class="hint">Only primary account holders manage and view shared household subscription invoices and payments.</p>
+</section>
+
+<section class="panel" aria-label="Invoices">
+  <div class="panel-top">
+    <h2>Invoices</h2>
+    <p>{{ invoices|length }} invoice record(s)</p>
+  </div>
+  {% if invoices %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Invoice #</th>
+          <th>Plan</th>
+          <th>Billing Period</th>
+          <th>Issued</th>
+          <th>Due Date</th>
+          <th>Total</th>
+          <th>Paid</th>
+          <th>Balance</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td>#{{ inv.invoice_id }}</td>
+          <td>{{ inv.plan_name }}</td>
+          <td>{{ inv.billing_period_start }} to {{ inv.billing_period_end }}</td>
+          <td>{{ inv.issued_date }}</td>
+          <td>{{ inv.due_date }}</td>
+          <td>${{ "%.2f"|format(inv.total_cents / 100) }}</td>
+          <td>${{ "%.2f"|format(inv.paid_cents / 100) }}</td>
+          <td>${{ "%.2f"|format(inv.balance_cents / 100) }}</td>
+          <td>
+            <span class="status-badge status-{{ inv.display_status }}">
+              {{ inv.display_status|upper }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No invoices found for your account.</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-label="Payments">
+  <div class="panel-top">
+    <h2>Payment History</h2>
+    <p>{{ payments|length }} payment record(s)</p>
+  </div>
+  {% if payments %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Payment #</th>
+          <th>Invoice #</th>
+          <th>Date (UTC)</th>
+          <th>Amount</th>
+          <th>Method</th>
+          <th>Reference</th>
+          <th>Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in payments %}
+        <tr>
+          <td>#{{ p.payment_id }}</td>
+          <td>#{{ p.invoice_id }}</td>
+          <td>{{ p.payment_at }}</td>
+          <td>${{ "%.2f"|format(p.amount_cents / 100) }}</td>
+          <td>{{ p.payment_method|title }}</td>
+          <td><code>{{ p.transaction_reference or "—" }}</code></td>
+          <td>
+            <span class="status-badge status-{{ 'active' if p.payment_result == 'success' else 'canceled' }}">
+              {{ p.payment_result|title }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No payment attempts recorded.</p>
+  {% endif %}
+</section>
+{% endblock %}

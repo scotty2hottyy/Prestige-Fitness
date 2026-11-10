@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% block title %}System Settings · Prestige Fitness{% endblock %}
+{% block eyebrow %}Administrator Controls{% endblock %}
+{% block heading %}System & Security Settings{% endblock %}
+{% block subtitle %}Application environment, session cookie configuration, and security posture{% endblock %}
+
+{% block content %}
+<section class="panel" aria-label="Security Configuration">
+  <div class="panel-top">
+    <h2>Security & Session Configuration</h2>
+    <span class="role-badge role-admin">Admin Only</span>
+  </div>
+
+  <dl class="profile-details">
+    <div>
+      <dt>Secret Key Status</dt>
+      <dd>
+        {% if secret_configured %}
+          <span class="status-badge status-active">Configured via Environment</span>
+        {% else %}
+          <span class="status-badge status-pending">Persistent Local Keyfile Active</span>
+        {% endif %}
+      </dd>
+    </div>
+    <div>
+      <dt>Session Cookie Secure (HTTPS)</dt>
+      <dd>{{ "Enabled (Required for HTTPS / Cloudflare Tunnel)" if cookie_secure else "Disabled (Development / HTTP mode)" }}</dd>
+    </div>
+    <div>
+      <dt>Session Cookie HttpOnly</dt>
+      <dd>{{ "Enabled (Protected from client-side script access)" if cookie_httponly else "Disabled" }}</dd>
+    </div>
+    <div>
+      <dt>Session Cookie SameSite</dt>
+      <dd>{{ cookie_samesite }} (Mitigates Cross-Site Request Forgery)</dd>
+    </div>
+    <div>
+      <dt>Cloudflare Tunnel ProxyFix</dt>
+      <dd>Active (Forwarded headers <code>X-Forwarded-Proto</code>, <code>X-Forwarded-For</code> enforced)</dd>
+    </div>
+    <div>
+      <dt>Database Path</dt>
+      <dd><code>{{ db_path }}</code></dd>
+    </div>
+  </dl>
+</section>
+
+<section class="panel" aria-label="Account Distribution">
+  <div class="panel-top">
+    <h2>Account Distribution by Role</h2>
+    <p>{{ total_users }} total user accounts</p>
+  </div>
+
+  <dl class="profile-details">
+    <div><dt>Administrators</dt><dd><strong>{{ role_counts.get('admin', 0) }}</strong></dd></div>
+    <div><dt>Staff Accounts</dt><dd><strong>{{ role_counts.get('staff', 0) }}</strong></dd></div>
+    <div><dt>Member Users</dt><dd><strong>{{ role_counts.get('user', 0) }}</strong></dd></div>
+  </dl>
+</section>
+{% endblock %}

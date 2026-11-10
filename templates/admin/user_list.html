@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}User Management · Prestige Fitness{% endblock %}
+{% block eyebrow %}Administrator Controls{% endblock %}
+{% block heading %}User Account Management{% endblock %}
+{% block subtitle %}Manage user logins, access roles, and account statuses{% endblock %}
+
+{% block content %}
+{% if notice %}
+<div class="notice" role="status">{{ notice }}</div>
+{% endif %}
+
+{% if error %}
+<div class="error" role="alert">{{ error }}</div>
+{% endif %}
+
+<div class="panel-top" style="margin-bottom: 1.2rem;">
+  <div></div>
+  <a href="{{ url_for('admin.user_new') }}" class="action-link">+ Create New User</a>
+</div>
+
+<section class="panel" aria-label="User Accounts">
+  <div class="panel-top">
+    <h2>Registered Users</h2>
+    <p>{{ users|length }} user account(s)</p>
+  </div>
+
+  {% if users %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>User ID</th>
+          <th>Username</th>
+          <th>Email</th>
+          <th>Role</th>
+          <th>Linked Entity</th>
+          <th>Status</th>
+          <th>Last Login (UTC)</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>#{{ u.user_id }}</td>
+          <td><strong>{{ u.username }}</strong></td>
+          <td>{{ u.email }}</td>
+          <td><span class="role-badge role-{{ u.role }}">{{ u.role|upper }}</span></td>
+          <td>
+            {% if u.staff_id %}
+              Staff: {{ u.full_name or ('#' ~ u.staff_id) }}
+            {% elif u.member_id %}
+              Member: {{ u.full_name or ('#' ~ u.member_id) }}
+            {% else %}
+              <span class="hint">System Admin</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if u.is_active %}
+              <span class="status-badge status-active">Active</span>
+            {% else %}
+              <span class="status-badge status-canceled">Deactivated</span>
+            {% endif %}
+          </td>
+          <td>{{ u.last_login_at or "Never" }}</td>
+          <td>
+            {% if current_user.user_id != u.user_id %}
+            <form method="post" action="{{ url_for('admin.user_toggle_status', user_id=u.user_id) }}" style="display:inline;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is callable else csrf_token }}">
+              {% if u.is_active %}
+              <button type="submit" class="danger btn-sm">Deactivate</button>
+              {% else %}
+              <button type="submit" class="btn-sm">Activate</button>
+              {% endif %}
+            </form>
+            {% else %}
+            <span class="hint">Current User</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No user accounts found. Run database migrations and demo seed.</p>
+  {% endif %}
+</section>
+{% endblock %}

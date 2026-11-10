@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block title %}Edit Contact Info · Prestige Fitness{% endblock %}
+{% block eyebrow %}Gym Member Portal{% endblock %}
+{% block heading %}Edit Contact Information{% endblock %}
+{% block subtitle %}Update your contact and emergency information{% endblock %}
+
+{% block content %}
+{% if error %}
+<div class="error" role="alert">{{ error }}</div>
+{% endif %}
+
+<form method="post" action="{{ url_for('portal.profile_edit') }}" class="panel">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is callable else csrf_token }}">
+
+  <h2>Contact & Emergency Contact Details</h2>
+  <p class="hint">Keep your contact and emergency information up to date so gym staff can reach you if needed.</p>
+
+  <div class="member-form-grid">
+    {% for name, label, kind in editable_fields %}
+    <div class="form-field">
+      <label for="{{ name }}">{{ label }}</label>
+      <input
+        id="{{ name }}"
+        type="{{ kind }}"
+        name="{{ name }}"
+        value="{{ request.form[name] if request.method == 'POST' else (member[name] or '') }}"
+        maxlength="255"
+      >
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="form-actions">
+    <button type="submit">Save Changes</button>
+    <a href="{{ url_for('portal.profile') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

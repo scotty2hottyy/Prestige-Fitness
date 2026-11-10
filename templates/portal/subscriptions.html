@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% block title %}My Subscriptions · Prestige Fitness{% endblock %}
+{% block eyebrow %}Gym Member Portal{% endblock %}
+{% block heading %}My Subscriptions{% endblock %}
+{% block subtitle %}Active membership plans and household roster{% endblock %}
+
+{% block content %}
+{% if subscriptions %}
+  {% for sub in subscriptions %}
+  <section class="panel" aria-label="Subscription #{{ sub.subscription_id }}">
+    <div class="panel-top">
+      <h2>{{ sub.plan_name }} ({{ sub.plan_category|title }})</h2>
+      <p><span class="status-badge status-{{ sub.subscription_status }}">{{ sub.subscription_status|title }}</span></p>
+    </div>
+
+    <dl class="profile-details">
+      <div><dt>Subscription ID</dt><dd>#{{ sub.subscription_id }}</dd></div>
+      <div><dt>Account Role</dt><dd><strong>{{ "Primary Account Holder" if sub.is_primary else "Family Member" }}</strong></dd></div>
+      <div><dt>Billing Frequency</dt><dd>{{ sub.billing_frequency|title }}</dd></div>
+      <div><dt>Agreed Rate</dt><dd>${{ "%.2f"|format(sub.agreed_price_cents / 100) }} / {{ "year" if sub.billing_frequency == "annual" else "month" }}</dd></div>
+      <div><dt>Start Date</dt><dd>{{ sub.start_date }}</dd></div>
+      <div><dt>Paid Through</dt><dd>{{ sub.paid_through_date or "Pending first payment" }}</dd></div>
+      <div><dt>Next Billing Date</dt><dd>{{ sub.next_billing_date or "—" }}</dd></div>
+      <div><dt>Auto-Renew</dt><dd>{{ "Enabled" if sub.auto_renew else "Disabled" }}</dd></div>
+    </dl>
+
+    {% if sub.roster %}
+    <h3 style="margin-top: 1.5rem; font-size: 1.05rem;">Household Roster</h3>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Member ID</th>
+            <th>Name</th>
+            <th>Relationship</th>
+            <th>Joined Date</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in sub.roster %}
+          <tr>
+            <td>#{{ r.member_id }}</td>
+            <td>{{ r.name }}{% if r.member_id == member.member_id %} <em>(You)</em>{% endif %}</td>
+            <td>{{ (r.family_relationship or "self")|title }}</td>
+            <td>{{ r.joined_date }}</td>
+            <td>{{ "Active" if not r.left_date else "Left " + r.left_date }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
+  </section>
+  {% endfor %}
+{% else %}
+  <section class="panel">
+    <p class="empty">No subscriptions found for your account. Please speak with gym staff to enroll.</p>
+  </section>
+{% endif %}
+{% endblock %}

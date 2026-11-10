@@ -11,6 +11,7 @@ import sqlite3
 
 from flask import abort, redirect, render_template, request, session, url_for
 
+from auth_routes import login_required, role_required
 from database.connection import connect_database
 from services.members import (
     DuplicateMemberEmailError, MemberNotFoundError,
@@ -35,6 +36,8 @@ MAX_TEXT = 255
 
 
 def _token():
+    if "_csrf_token" in session:
+        return session["_csrf_token"]
     if "_member_csrf" not in session:
         session["_member_csrf"] = secrets.token_hex(32)
     return session["_member_csrf"]
@@ -42,7 +45,11 @@ def _token():
 
 def _validate_token():
     supplied = request.form.get("csrf_token", "")
-    if not supplied or not hmac.compare_digest(_token(), supplied):
+    token = _token()
+    valid = bool(supplied and hmac.compare_digest(token, supplied))
+    if not valid and "_csrf_token" in session:
+        valid = bool(supplied and hmac.compare_digest(session["_csrf_token"], supplied))
+    if not valid:
         abort(400, description="Form expired or invalid; reload the page and retry.")
 
 
@@ -79,6 +86,8 @@ def register_member_routes(app, nav):
         return path if path.is_file() else None
 
     @app.route("/members/new", methods=["GET", "POST"])
+    @login_required
+    @role_required("admin", "staff")
     def member_new():
         path = database_path()
         if path is None:
@@ -99,6 +108,8 @@ def register_member_routes(app, nav):
         return redirect(url_for("member_detail", member_id=member_id), code=303)
 
     @app.get("/members/<int:member_id>")
+    @login_required
+    @role_required("admin", "staff")
     def member_detail(member_id):
         path = database_path()
         if path is None:
@@ -116,6 +127,8 @@ def register_member_routes(app, nav):
         )
 
     @app.route("/members/<int:member_id>/edit", methods=["GET", "POST"])
+    @login_required
+    @role_required("admin", "staff")
     def member_edit(member_id):
         path = database_path()
         if path is None:
@@ -143,6 +156,8 @@ def register_member_routes(app, nav):
         return redirect(url_for("member_detail", member_id=member_id), code=303)
 
     @app.post("/members/<int:member_id>/deactivate")
+    @login_required
+    @role_required("admin", "staff")
     def member_deactivate(member_id):
         _validate_token()
         path = database_path()

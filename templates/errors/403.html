@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Access Denied (403){% endblock %}
+{% block eyebrow %}Security & Authorization{% endblock %}
+{% block heading %}403 — Access Denied{% endblock %}
+{% block subtitle %}You do not have permission to view or manage this resource.{% endblock %}
+
+{% block content %}
+<section class="panel error-panel">
+  <div class="error" role="alert">
+    <strong>Unauthorized Request:</strong>
+    Your account role (<code>{{ user_role|title if user_role else 'None' }}</code>) does not have authorization to access this area.
+    {% if required_roles %}
+    <p>Required role(s): {% for r in required_roles %}<strong>{{ r|title }}</strong>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+    {% endif %}
+  </div>
+
+  <p>If you believe this is an error, please contact a gym administrator or sign in with an authorized account.</p>
+
+  <div class="form-actions">
+    {% if current_user and current_user.role == 'user' %}
+    <a href="{{ url_for('portal.overview') }}" class="action-link">Return to Member Portal</a>
+    {% else %}
+    <a href="{{ url_for('overview') }}" class="action-link">Return to Staff Overview</a>
+    {% endif %}
+    <form method="post" action="{{ url_for('auth.logout') }}" style="display:inline;">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is callable else csrf_token }}">
+      <button type="submit" class="danger">Sign out</button>
+    </form>
+  </div>
+</section>
+{% endblock %}

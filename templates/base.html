@@ -9,19 +9,46 @@
 <body>
   <div class="shell">
     <aside class="sidebar" aria-label="Application navigation">
-      <a class="brand" href="{{ url_for('overview') }}">Prestige<span>Fitness</span></a>
+      <a class="brand" href="{% if current_user and current_user.role == 'user' %}{{ url_for('portal.overview') }}{% else %}{{ url_for('overview') }}{% endif %}">Prestige<span>Fitness</span></a>
       <p class="eyebrow">Prestige Worldwide · CSC 4402</p>
-      <nav aria-label="Staff pages">
+
+      {% if current_user %}
+      <div class="user-badge-box">
+        <p class="user-greeting">Signed in as</p>
+        <p class="user-name"><strong>{{ current_user.full_name or current_user.username }}</strong></p>
+        <div class="user-meta">
+          <span class="role-badge role-{{ current_user.role }}">{{ current_user.role|upper }}</span>
+          <span class="user-sub">{{ current_user.username }}</span>
+        </div>
+      </div>
+      {% endif %}
+
+      <nav aria-label="Application pages">
       {% for href, label in nav %}
         <a href="{{ href }}" class="nav-link{% if request.path == href %} current{% endif %}"
            {% if request.path == href %}aria-current="page"{% endif %}>{{ label }}</a>
       {% endfor %}
       </nav>
-      <p class="sidebar-note">Local demonstration · No login/authorization yet</p>
+
+      {% if current_user %}
+      <div class="sidebar-auth-actions">
+        <form method="post" action="{{ url_for('auth.logout') }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is callable else csrf_token }}">
+          <button type="submit" class="logout-btn">Log out</button>
+        </form>
+      </div>
+      {% else %}
+      <div class="sidebar-auth-actions">
+        <a href="{{ url_for('auth.login') }}" class="nav-link">Sign in</a>
+      </div>
+      {% endif %}
+
+      <p class="sidebar-note">Secure Authentication Active · CSC 4402</p>
     </aside>
+
     <main id="main-content" class="workspace">
       <header class="page-header">
-        <p class="eyebrow">Gym Membership Management</p>
+        <p class="eyebrow">{% block eyebrow %}Gym Membership Management{% endblock %}</p>
         <h1>{% block heading %}{% endblock %}</h1>
         <p class="subtitle">{% block subtitle %}{% endblock %}</p>
       </header>

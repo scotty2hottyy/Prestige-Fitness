@@ -81,6 +81,14 @@ class AttendanceInterfaceTests(unittest.TestCase):
         self.app = create_app(database_path=self.path)
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
+        self.login(self.client)
+
+    def login(self, client, role="staff"):
+        with client.session_transaction() as sess:
+            sess["user_id"] = 1
+            sess["username"] = "staff_demo"
+            sess["role"] = role
+            sess["staff_id"] = 1
 
     def token(self):
         response = self.client.get(
