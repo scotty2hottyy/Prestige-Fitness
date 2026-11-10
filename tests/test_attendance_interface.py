@@ -194,6 +194,16 @@ class AttendanceInterfaceTests(unittest.TestCase):
         response = self.client.get("/attendance?member_id=9999")
         self.assertEqual(response.status_code, 404)
 
+    def test_admin_nav_on_attendance_includes_admin_links(self):
+        admin_client = self.app.test_client()
+        self.login(admin_client, role="admin")
+        response = admin_client.get("/attendance")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"User Management", response.data)
+        self.assertIn(b'href="/admin/users"', response.data)
+        self.assertIn(b"Admin Settings", response.data)
+        self.assertIn(b'href="/admin/settings"', response.data)
+
 
 if __name__ == "__main__":
     unittest.main()

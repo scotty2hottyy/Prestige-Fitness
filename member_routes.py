@@ -10,7 +10,7 @@ import sqlite3
 
 from flask import abort, redirect, render_template, request, session, url_for
 
-from auth_routes import login_required, role_required
+from auth_routes import get_current_user, login_required, role_required
 from database.connection import connect_database
 from services.members import (
     DuplicateMemberEmailError, MemberNotFoundError,
@@ -65,16 +65,26 @@ def _form_values():
     return values
 
 
-def register_member_routes(app, nav):
+def register_member_routes(app, nav=None):
     """Attach member forms to the existing Flask factory (no schema changes)."""
     def template(*, mode, member=None, values=None, error=None, status=200):
         form_values = dict(member or {})
         if values is not None:
             form_values.update(values)
+        render_kwargs = {
+            "mode": mode,
+            "member": member,
+            "values": form_values,
+            "fields": FIELDS,
+            "error": error,
+            "csrf_token": _token(),
+        }
+        user = get_current_user()
+        if not user and nav is not None:
+            render_kwargs["nav"] = nav
         return render_template(
-            "member_form.html", mode=mode, member=member,
-            values=form_values, fields=FIELDS, error=error,
-            csrf_token=_token(), nav=nav,
+            "member_form.html",
+            **render_kwargs,
         ), status
 
     def unavailable():
@@ -120,9 +130,17 @@ def register_member_routes(app, nav):
             abort(404)
         except (sqlite3.Error, OSError):
             return unavailable()
+        render_kwargs = {
+            "member": member,
+            "fields": FIELDS,
+            "csrf_token": _token(),
+        }
+        user = get_current_user()
+        if not user and nav is not None:
+            render_kwargs["nav"] = nav
         return render_template(
-            "member_detail.html", member=member, fields=FIELDS,
-            csrf_token=_token(), nav=nav,
+            "member_detail.html",
+            **render_kwargs,
         )
 
     @app.route("/members/<int:member_id>/edit", methods=["GET", "POST"])
