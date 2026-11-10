@@ -1,0 +1,125 @@
+{% extends "base.html" %}
+{% block title %}Member Portal{% endblock %}
+{% block eyebrow %}Gym Member Portal{% endblock %}
+{% block heading %}Welcome, {{ member.first_name }}!{% endblock %}
+{% block subtitle %}Member #{{ member.member_id }} · Profile Status: {{ member.profile_status|title }}{% endblock %}
+
+{% block content %}
+<section class="panel" aria-label="Member Overview">
+  <div class="panel-top">
+    <h2>Account Status</h2>
+    <p><a href="{{ url_for('portal.profile') }}" class="action-link">View My Profile</a></p>
+  </div>
+  <dl class="profile-details">
+    <div><dt>Email</dt><dd>{{ member.email }}</dd></div>
+    <div><dt>Phone</dt><dd>{{ member.phone or "—" }}</dd></div>
+    <div><dt>Emergency Contact</dt><dd>{{ member.emergency_contact_name or "—" }} ({{ member.emergency_contact_phone or "—" }})</dd></div>
+    <div><dt>Member Since</dt><dd>{{ member.registered_at[:10] }}</dd></div>
+  </dl>
+</section>
+
+<section class="panel" aria-label="Active Subscriptions">
+  <div class="panel-top">
+    <h2>My Subscriptions</h2>
+    <p><a href="{{ url_for('portal.subscriptions') }}">View Details</a></p>
+  </div>
+  {% if subscriptions %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Plan</th>
+          <th>Category</th>
+          <th>Status</th>
+          <th>Frequency</th>
+          <th>Paid Through</th>
+          <th>Next Billing</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in subscriptions %}
+        <tr>
+          <td>#{{ s.subscription_id }}</td>
+          <td><strong>{{ s.plan_name }}</strong></td>
+          <td>{{ s.plan_category|title }}</td>
+          <td><span class="status-badge status-{{ s.subscription_status }}">{{ s.subscription_status|title }}</span></td>
+          <td>{{ s.billing_frequency|title }}</td>
+          <td>{{ s.paid_through_date or "—" }}</td>
+          <td>{{ s.next_billing_date or "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No active subscriptions found.</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-label="Recent Invoices">
+  <div class="panel-top">
+    <h2>Recent Invoices</h2>
+    <p><a href="{{ url_for('portal.billing') }}">All Invoices & Payments</a></p>
+  </div>
+  {% if invoices %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Invoice #</th>
+          <th>Period</th>
+          <th>Due Date</th>
+          <th>Total</th>
+          <th>Paid</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+        <tr>
+          <td>#{{ inv.invoice_id }}</td>
+          <td>{{ inv.billing_period_start }} to {{ inv.billing_period_end }}</td>
+          <td>{{ inv.due_date }}</td>
+          <td>${{ "%.2f"|format(inv.total_cents / 100) }}</td>
+          <td>${{ "%.2f"|format(inv.paid_cents / 100) }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No recent invoices.</p>
+  {% endif %}
+</section>
+
+<section class="panel" aria-label="Recent Check-ins">
+  <div class="panel-top">
+    <h2>Recent Gym Visits</h2>
+    <p><a href="{{ url_for('portal.attendance') }}">Attendance History</a></p>
+  </div>
+  {% if recent_visits %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Visit #</th>
+          <th>Checked In (UTC)</th>
+          <th>Checked Out (UTC)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for v in recent_visits %}
+        <tr>
+          <td>#{{ v.checkin_id }}</td>
+          <td>{{ v.checkin_at }}</td>
+          <td>{{ v.checkout_at or "In Gym (Open)" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No recent visits recorded.</p>
+  {% endif %}
+</section>
+{% endblock %}

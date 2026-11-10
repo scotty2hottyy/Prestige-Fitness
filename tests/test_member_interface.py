@@ -19,6 +19,14 @@ class MemberInterfaceTests(unittest.TestCase):
         self.app = create_app(database_path=self.path)
         self.app.config["TESTING"] = True
         self.client = self.app.test_client()
+        self.login(self.client)
+
+    def login(self, client, role="staff"):
+        with client.session_transaction() as sess:
+            sess["user_id"] = 1
+            sess["username"] = "staff_demo"
+            sess["role"] = role
+            sess["staff_id"] = 1
 
     def token(self, url):
         response = self.client.get(url)
@@ -204,6 +212,7 @@ class MemberInterfaceTests(unittest.TestCase):
     def test_missing_db_never_initialized_by_form_route(self):
         missing = Path(self.temp.name) / "missing.db"
         client = create_app(database_path=missing).test_client()
+        self.login(client)
         self.assertEqual(client.get("/members/new").status_code, 503)
         self.assertFalse(missing.exists())
 

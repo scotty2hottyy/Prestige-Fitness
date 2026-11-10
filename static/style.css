@@ -63,3 +63,41 @@ a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid 
 .deactivate-form { display: flex; gap: .8rem; align-items: center; flex-wrap: wrap; }
 button.danger { background: #983c40; }
 button.danger:hover { background: #71262b; }
+
+/* Authentication, role badges, and user portal */
+.user-badge-box { background: #0e1e36; border-radius: .55rem; padding: .85rem; border: 1px solid #233e66; }
+.user-greeting { font-size: .7rem; text-transform: uppercase; letter-spacing: .08em; color: #8ba5c4; margin: 0 0 .2rem 0; }
+.user-name { font-size: .95rem; color: #fff; margin: 0 0 .4rem 0; word-break: break-word; }
+.user-meta { display: flex; align-items: center; gap: .5rem; }
+.user-sub { font-size: .75rem; color: #a2b7cf; }
+.role-badge { display: inline-block; padding: .2rem .5rem; border-radius: .35rem; font-size: .68rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.role-admin { background: #e06d53; color: #fff; }
+.role-staff { background: #3b82f6; color: #fff; }
+.role-user { background: #10b981; color: #fff; }
+
+.status-badge { display: inline-block; padding: .2rem .55rem; border-radius: .35rem; font-size: .75rem; font-weight: 600; }
+.status-active { background: #dcfce7; color: #166534; }
+.status-pending { background: #fef3c7; color: #92400e; }
+.status-suspended, .status-overdue { background: #fee2e2; color: #991b1b; }
+.status-canceled, .status-expired { background: #f1f5f9; color: #475569; }
+
+.sidebar-auth-actions { margin-top: auto; padding-top: 1rem; border-top: 1px solid #233e66; }
+.logout-btn { width: 100%; background: #223f66; color: #dbe7f4; border: 1px solid #365682; border-radius: .45rem; padding: .65rem; font-size: .85rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
+.logout-btn:hover { background: #983c40; color: #fff; border-color: #983c40; }
+.btn-sm { padding: .45rem .75rem; font-size: .8rem; }
+.form-select { width: 100%; padding: .73rem .8rem; border: 1px solid #a9b8cb; border-radius: .45rem; font: inherit; background-color: #fff; }
+
+/* Standalone login page layout */
+.auth-body { background: #0f1e33; min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 1.5rem; }
+.auth-container { width: 100%; max-width: 440px; }
+.auth-header { text-align: center; margin-bottom: 1.5rem; }
+.auth-brand { font-size: 2rem; display: block; margin-bottom: .25rem; }
+.auth-panel { background: #fff; padding: 2.2rem 2rem; border-radius: .9rem; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.35); }
+.auth-panel h1 { font-size: 1.6rem; margin-top: 0; color: #152b4b; }
+.auth-panel .subtitle { margin-bottom: 1.5rem; }
+.auth-form { display: flex; flex-direction: column; gap: 1.2rem; }
+.auth-submit { width: 100%; padding: .85rem; font-size: 1rem; font-weight: 600; background: #1c456b; border-radius: .5rem; }
+.auth-submit:hover { background: #103252; }
+.auth-footer-help { margin-top: 1.8rem; padding-top: 1.2rem; border-top: 1px solid #e6eaf1; }
+.auth-footer-help code { background: #f1f4f8; padding: .15rem .35rem; border-radius: .3rem; font-size: .82rem; }
+

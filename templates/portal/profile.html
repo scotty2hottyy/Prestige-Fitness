@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block title %}My Profile · Prestige Fitness{% endblock %}
+{% block eyebrow %}Gym Member Portal{% endblock %}
+{% block heading %}{{ member.first_name }} {{ member.last_name }}{% endblock %}
+{% block subtitle %}Member #{{ member.member_id }} · Status: {{ member.profile_status|title }}{% endblock %}
+
+{% block content %}
+{% if notice %}
+<div class="notice" role="status">{{ notice }}</div>
+{% endif %}
+
+<section class="panel" aria-label="Personal Information">
+  <div class="panel-top">
+    <h2>Personal & Contact Details</h2>
+    {% if member.profile_status == "active" %}
+    <p><a href="{{ url_for('portal.profile_edit') }}" class="action-link">Edit Contact Info</a></p>
+    {% endif %}
+  </div>
+
+  <dl class="profile-details">
+    <div><dt>Full Name</dt><dd>{{ member.first_name }} {{ member.last_name }}</dd></div>
+    <div><dt>Date of Birth</dt><dd>{{ member.date_of_birth }}</dd></div>
+    <div><dt>Email (Account Login)</dt><dd>{{ member.email }}</dd></div>
+    <div><dt>Phone</dt><dd>{{ member.phone or "—" }}</dd></div>
+    <div><dt>Street Address</dt><dd>{{ member.street_address or "—" }}</dd></div>
+    <div><dt>City, State, Postal Code</dt><dd>{{ member.city or "—" }}{% if member.state %}, {{ member.state }}{% endif %} {{ member.postal_code or "" }}</dd></div>
+    <div><dt>Emergency Contact Name</dt><dd>{{ member.emergency_contact_name or "—" }}</dd></div>
+    <div><dt>Emergency Contact Phone</dt><dd>{{ member.emergency_contact_phone or "—" }}</dd></div>
+    <div><dt>Member Since</dt><dd>{{ member.registered_at }}</dd></div>
+    <div><dt>Profile Status</dt><dd><span class="status-badge status-{{ member.profile_status }}">{{ member.profile_status|title }}</span></dd></div>
+  </dl>
+</section>
+
+<p class="hint">Members can update their own phone, address, and emergency contact details. Name, date of birth, and email changes must be performed by gym staff.</p>
+{% endblock %}

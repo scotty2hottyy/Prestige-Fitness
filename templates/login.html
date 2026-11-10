@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign In · Prestige Fitness</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="auth-body">
+  <div class="auth-container">
+    <div class="auth-header">
+      <a class="brand auth-brand" href="{{ url_for('auth.login') }}">Prestige<span>Fitness</span></a>
+      <p class="eyebrow">Gym Membership Management</p>
+    </div>
+
+    <main class="panel auth-panel">
+      <h1>Account Sign In</h1>
+      <p class="subtitle">Enter your email or username to access your account</p>
+
+      {% if notice %}
+      <div class="notice" role="status">{{ notice }}</div>
+      {% endif %}
+
+      {% if error %}
+      <div class="error" role="alert">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('auth.login') }}" class="auth-form" novalidate>
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is callable else csrf_token }}">
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <div class="form-field">
+          <label for="identifier">Email or Username</label>
+          <input
+            id="identifier"
+            type="text"
+            name="identifier"
+            value="{{ identifier }}"
+            required
+            autocomplete="username"
+            autofocus
+            placeholder="e.g. admin, staff, member001@prestige.example"
+          >
+        </div>
+
+        <div class="form-field">
+          <label for="password">Password</label>
+          <input
+            id="password"
+            type="password"
+            name="password"
+            required
+            autocomplete="current-password"
+            placeholder="Enter your password"
+          >
+        </div>
+
+        <div class="form-actions auth-actions">
+          <button type="submit" class="auth-submit">Sign In</button>
+        </div>
+      </form>
+
+      <div class="auth-footer-help">
+        <p class="hint">
+          <strong>Demo credentials:</strong><br>
+          • <strong>Admin:</strong> <code>admin</code> / <code>PrestigeAdmin2026!</code><br>
+          • <strong>Staff:</strong> <code>staff</code> / <code>PrestigeStaff2026!</code><br>
+          • <strong>Member:</strong> <code>member</code> / <code>PrestigeMember2026!</code>
+        </p>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

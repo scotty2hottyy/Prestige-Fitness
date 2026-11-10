@@ -7,7 +7,12 @@ from app import create_app
 
 class AppSmokeTests(unittest.TestCase):
     def setUp(self):
-        self.client = create_app().test_client()
+        self.app = create_app()
+        self.client = self.app.test_client()
+        with self.client.session_transaction() as sess:
+            sess["user_id"] = 1
+            sess["username"] = "smoke_staff"
+            sess["role"] = "staff"
 
     def test_homepage_returns_200(self):
         response = self.client.get("/")

@@ -7,7 +7,12 @@ A single-location fictional gym membership database project. The planned system 
 
 ## Current status
 
-**Issue #22:** Five shared Flask staff pages now include **member registration, search, profile editing and soft-deactivation forms**, using the existing member service. Subscription/family, billing and attendance pages remain read-only (Issues #23–#25). Simulated login/role selection, automated paid-through calculations and commission payouts are **not implemented yet**.
+**Issue #26 (Secure Authentication & Access Control):** Full role-based authentication and session authorization are now active across the Flask application. Unauthenticated visitors are redirected to `/login`. Three distinct account roles (**Admin**, **Staff**, and **User**) enforce strict server-side permissions:
+- **Admin:** Full access to all staff modules, user account management (`/admin/users`, `/admin/users/new`), and system security settings (`/admin/settings`).
+- **Staff:** Access to member profiles, subscription directory, billing invoices, and attendance workflows. Cannot access admin user management or administrative settings.
+- **User (Member):** Access to self-service member portal (`/portal`), including personal profile, subscriptions, billing history, and visit check-ins. Cross-account data access is strictly prevented.
+
+All state-changing operations are protected by anti-CSRF tokens. Password hashes use Werkzeug `scrypt`. Sessions are signed with persistent secret keys and hardened for HTTPS / Cloudflare Tunnel deployment.
 
 ## Requirements
 
@@ -47,6 +52,79 @@ ssh -L 5000:127.0.0.1:5000 scott@skynetserver
 ```
 
 Then use `http://127.0.0.1:5000/` on the Mac. The SSH hostname must resolve from the Mac; otherwise use the verified SSH host or IP. Stop the server with Ctrl+C.
+
+## Secure Login & Authentication System
+
+The application features a secure, multi-role authentication and authorization architecture with session management, CSRF protection, and server-side role enforcement.
+
+### Account Roles & Permissions
+
+| Capability | Admin | Staff | User (Gym Member) |
+|---|:---:|:---:|:---:|
+| Staff Overview & Database Totals (`/`) | Yes | Yes | No (403) |
+| Member Directory & Search (`/members`) | Yes | Yes | No (403) |
+| Register, Edit, Deactivate Members | Yes | Yes | No (403) |
+| View Subscriptions & Rosters (`/subscriptions`) | Yes | Yes | Own only (`/portal/subscriptions`) |
+| View Billing & Balances (`/billing`) | Yes | Yes | Own only (`/portal/billing`) |
+| Record Check-In / Check-Out (`/attendance`) | Yes | Yes | No (403) |
+| Personal Member Portal (`/portal`) | Yes | No | Yes (own records only) |
+| Edit Personal Contact Info (`/portal/profile/edit`) | Yes | No | Yes (own record only) |
+| User Account Management (`/admin/users`) | Yes | No (403) | No (403) |
+| Provision New Accounts (`/admin/users/new`) | Yes | No (403) | No (403) |
+| Administrative Settings (`/admin/settings`) | Yes | No (403) | No (403) |
+
+- **Unauthenticated requests** to any protected route are automatically redirected to `/login` with a safe relative `next` redirect target.
+- **Unauthorized requests** (e.g. Member attempting to view staff directory, or Staff attempting to view admin user management) display an accessible HTTP 403 access-denied page.
+- **Cross-account data isolation:** Member portal endpoints strictly query by the authenticated `session['member_id']`. Members cannot inspect or manipulate other members' profile, subscription, invoice, or attendance records.
+
+### Database Migration
+
+Authentication adds the `UserAccounts` table without modifying the core ten gym schema tables. Apply migrations to any SQLite database:
+
+```bash
+# Migrate the application database:
+python -m database.migrations --db database/prestige_fitness.db
+
+# Or migrate the demo database:
+python -m database.migrations --db database/demo.db
+```
+
+The migration runner is idempotent, tracks applied scripts in `SchemaMigrations`, and uses strict SQLite transactions with foreign-key validation.
+
+### Demo Account Setup
+
+Initial demonstration accounts for all three roles can be created safely using the demo seed script:
+
+```bash
+# Seed initial demo accounts into database/demo.db (or prestige_fitness.db):
+python scripts/create_demo_users.py --db database/demo.db
+```
+
+**Initial Demonstration Credentials:**
+
+| Role | Username | Email | Default Demo Password |
+|---|---|---|---|
+| **Admin** | `admin` | `admin@prestige.example` | `PrestigeAdmin2026!` |
+| **Staff** | `staff` | `staff3@prestige.example` | `PrestigeStaff2026!` |
+| **User (Member)** | `member` | `member001@prestige.example` | `PrestigeMember2026!` |
+
+Passwords can be customized via environment variables:
+- `DEMO_ADMIN_PASSWORD`
+- `DEMO_STAFF_PASSWORD`
+- `DEMO_USER_PASSWORD`
+
+*Note: Real passwords or private keys must never be committed to git. Plaintext passwords are never stored in the database; all credentials use Werkzeug `scrypt` hashing.*
+
+### Security & HTTPS Deployment (Cloudflare Tunnel)
+
+1. **Persistent Secret Key:** Set `PRESTIGE_SECRET_KEY` or `SECRET_KEY` in your environment (e.g. systemd service file or `.env`). If unset in local development, a secure keyfile (`.secret_key`, ignored by git) is automatically generated and retained across restarts.
+2. **Session Cookie Hardening:**
+   - `HttpOnly = True` prevents client-side script theft of session cookies.
+   - `SameSite = Lax` protects against cross-site request forgery.
+   - `PRESTIGE_COOKIE_SECURE = 1` enforces the `Secure` flag for HTTPS deployment.
+3. **Cloudflare Tunnel Proxy Headers:** The application is wrapped in Werkzeug's `ProxyFix` middleware (`x_for=1, x_proto=1, x_host=1, x_prefix=1`), properly recognizing client IP and HTTPS termination from Cloudflare Tunnel headers.
+4. **Anti-CSRF Protection:** All state-changing requests (`POST`, `PUT`, `DELETE`, `PATCH`) validate HMAC session CSRF tokens. Form submissions without a valid token are rejected with HTTP 400.
+5. **Open Redirect Defense:** The login redirection parameter (`next`) is validated with `is_safe_redirect_url` to restrict redirects strictly to relative local paths.
 
 ## Member management interface (Issue #22)
 
@@ -95,10 +173,25 @@ python -m unittest discover -s tests -p 'test_staff_layout.py' -v
 
 ## Test
 
-With the virtual environment active:
+With the virtual environment active, run the full test suite (211 automated tests):
 
 ```bash
 python -m unittest discover -s tests -v
+# Or with pytest:
+pytest
+```
+
+Run focused authentication and security test suites:
+
+```bash
+# Authentication, password hashing, session handling, CSRF:
+python -m unittest discover -s tests -p 'test_auth.py' -v
+
+# Role restrictions & permission matrix enforcement:
+python -m unittest discover -s tests -p 'test_role_restrictions.py' -v
+
+# Cross-account data isolation & anti-IDOR tests:
+python -m unittest discover -s tests -p 'test_member_isolation.py' -v
 ```
 
 Tests cover the Flask placeholder page/CSS, schema constraints and connection/reset/index utilities. Schema tests use in-memory SQLite; connection tests use temporary isolated files. Neither modifies the real gym database.

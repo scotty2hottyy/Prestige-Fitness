@@ -1,22 +1,35 @@
-"""Prestige Fitness shared Flask staff interface shell (Issue #21).
+"""Prestige Fitness Flask application shell and routing architecture.
 
-Five staff pages share a shell; member CRUD is supported via local demo forms.
-Other staff workflows and simulated login are later issues.
-No database is initialized, overwritten, or seeded from an HTTP request.
+Includes secure role-based authentication, user session management,
+staff workflows, admin controls, and member self-service portal.
 """
+from datetime import timedelta
+import hmac
 import os
 from contextlib import closing
 from pathlib import Path
 import sqlite3
 import secrets
 
-from flask import Flask, render_template, request
+from flask import Flask, abort, redirect, render_template, request, session, url_for
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from database.connection import DEFAULT_DB_PATH, connect_database
+from database.migrations import has_auth_schema
 from services.members import search_members
 from member_routes import register_member_routes
 from attendance_routes import register_attendance_routes
-
+from auth_routes import (
+    auth_bp,
+    get_current_user,
+    login_required,
+    role_required,
+    ROLE_ADMIN,
+    ROLE_STAFF,
+    ROLE_USER,
+)
+from admin_routes import admin_bp
+from member_portal_routes import portal_bp
 
 PAGES = {
     "overview": ("Overview", "Database at a glance"),
@@ -25,28 +38,178 @@ PAGES = {
     "billing": ("Billing", "Recent invoices and balances"),
     "attendance": ("Attendance", "Recent check-in records"),
 }
-NAVIGATION = (
-    ("/", "Overview"), ("/members", "Members"),
-    ("/subscriptions", "Subscriptions"), ("/billing", "Billing"),
+
+STAFF_NAV = (
+    ("/", "Overview"),
+    ("/members", "Members"),
+    ("/subscriptions", "Subscriptions"),
+    ("/billing", "Billing"),
     ("/attendance", "Attendance"),
 )
 
+ADMIN_NAV = (
+    ("/", "Overview"),
+    ("/members", "Members"),
+    ("/subscriptions", "Subscriptions"),
+    ("/billing", "Billing"),
+    ("/attendance", "Attendance"),
+    ("/admin/users", "User Management"),
+    ("/admin/settings", "Admin Settings"),
+)
+
+PORTAL_NAV = (
+    ("/portal", "Overview"),
+    ("/portal/profile", "My Profile"),
+    ("/portal/subscriptions", "My Subscriptions"),
+    ("/portal/billing", "My Billing"),
+    ("/portal/attendance", "My Attendance"),
+)
+
+
+def get_secret_key() -> str:
+    """Retrieve persistent secret key from environment or fallback keyfile."""
+    env_key = os.environ.get("PRESTIGE_SECRET_KEY") or os.environ.get("SECRET_KEY")
+    if env_key:
+        return env_key
+
+    key_file = Path(__file__).resolve().parent / ".secret_key"
+    if key_file.is_file():
+        try:
+            return key_file.read_text(encoding="utf-8").strip()
+        except OSError:
+            pass
+
+    new_key = secrets.token_hex(32)
+    try:
+        key_file.write_text(new_key, encoding="utf-8")
+        key_file.chmod(0o600)
+    except OSError:
+        pass
+    return new_key
+
+
+def get_navigation_for_user(user: dict | None):
+    """Return navigation links appropriate for the active user's role."""
+    if not user:
+        return (("/login", "Sign In"),)
+    role = user.get("role")
+    if role == ROLE_ADMIN:
+        return ADMIN_NAV
+    elif role == ROLE_STAFF:
+        return STAFF_NAV
+    elif role == ROLE_USER:
+        return PORTAL_NAV
+    return STAFF_NAV
+
 
 def create_app(database_path=None):
-    """App factory; optionally point the read-only UI at an existing test DB."""
+    """App factory; initializes security, blueprints, and database configuration."""
     application = Flask(__name__)
-    # Ephemeral local-demo session key; restart expires existing form tokens.
-    application.secret_key = secrets.token_hex(32)
+
+    # Persistent secret key configuration
+    application.secret_key = get_secret_key()
+
+    # Session cookie hardening for HTTPS deployment behind Cloudflare Tunnel
+    application.config["SESSION_COOKIE_NAME"] = "prestige_session"
+    application.config["SESSION_COOKIE_HTTPONLY"] = True
+    application.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+    # Set SECURE flag if explicitly enabled, or by default if not debugging/testing
+    cookie_secure_env = os.environ.get("PRESTIGE_COOKIE_SECURE")
+    if cookie_secure_env is not None:
+        application.config["SESSION_COOKIE_SECURE"] = cookie_secure_env == "1"
+    else:
+        application.config["SESSION_COOKIE_SECURE"] = False  # Safe default for local loopback; overridable via env
+
+    application.config["PERMANENT_SESSION_LIFETIME"] = timedelta(hours=8)
     application.config["DATABASE_PATH"] = str(
         DEFAULT_DB_PATH if database_path is None else database_path
     )
 
+    # Cloudflare Tunnel ProxyFix support (trusts X-Forwarded-Proto, X-Forwarded-For, etc.)
+    application.wsgi_app = ProxyFix(
+        application.wsgi_app, x_for=1, x_proto=1, x_host=1, x_prefix=1
+    )
+
+    # CSRF Protection Helpers
+    def get_csrf_token():
+        if "_csrf_token" not in session:
+            session["_csrf_token"] = secrets.token_hex(32)
+        return session["_csrf_token"]
+
+    @application.context_processor
+    def inject_context():
+        user = get_current_user()
+        return {
+            "csrf_token": get_csrf_token,
+            "current_user": user,
+            "get_nav": lambda: get_navigation_for_user(user),
+        }
+
+    @application.before_request
+    def validate_csrf():
+        if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+            # Allow skipping CSRF when explicitly disabled in testing
+            if application.config.get("WTF_CSRF_ENABLED") is False:
+                return
+
+            # If the route does not accept this method, let Flask routing return 405
+            try:
+                adapter = application.url_map.bind_to_environ(request.environ)
+                adapter.match()
+            except Exception:
+                return
+
+            expected = session.get("_csrf_token")
+            # Also check legacy tokens for backwards compatibility
+            legacy_member = session.get("_member_csrf")
+            legacy_attendance = session.get("_attendance_csrf")
+
+            supplied = (
+                request.form.get("csrf_token")
+                or request.headers.get("X-CSRFToken")
+                or request.headers.get("X-CSRF-Token")
+            )
+
+            is_valid = False
+            if supplied:
+                if expected and hmac.compare_digest(expected, supplied):
+                    is_valid = True
+                elif legacy_member and hmac.compare_digest(legacy_member, supplied):
+                    is_valid = True
+                elif legacy_attendance and hmac.compare_digest(legacy_attendance, supplied):
+                    is_valid = True
+
+            if not is_valid:
+                abort(400, description="Form expired or invalid CSRF token; reload the page and retry.")
+
+    @application.errorhandler(403)
+    def forbidden(error):
+        user = get_current_user()
+        nav = get_navigation_for_user(user)
+        return render_template(
+            "errors/403.html",
+            nav=nav,
+            current_user=user,
+            user_role=user.get("role") if user else None,
+            required_roles=getattr(error, "description", None),
+        ), 403
+
     def render_page(kind):
         heading, subtitle = PAGES[kind]
-        data = {"count": None, "columns": [], "rows": [], "query": "",
-                "include_inactive": False, "notice": None, "error": None}
+        data = {
+            "count": None,
+            "columns": [],
+            "rows": [],
+            "query": "",
+            "include_inactive": False,
+            "notice": None,
+            "error": None,
+        }
         status = 200
         db_path = Path(application.config["DATABASE_PATH"])
+        user = get_current_user()
+        nav = get_navigation_for_user(user)
+
         if not db_path.is_file():
             data["notice"] = (
                 "No application database found. Initialize a database using "
@@ -58,12 +221,16 @@ def create_app(database_path=None):
                     if kind == "overview":
                         data["columns"] = ["Record type", "Count"]
                         data["rows"] = [
-                            [table, db.execute(
-                                f"SELECT COUNT(*) FROM {table}"
-                            ).fetchone()[0]]
+                            [
+                                table,
+                                db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0],
+                            ]
                             for table in (
-                                "Members", "Subscriptions", "Invoices",
-                                "Payments", "CheckIns",
+                                "Members",
+                                "Subscriptions",
+                                "Invoices",
+                                "Payments",
+                                "CheckIns",
                             )
                         ]
                     elif kind == "members":
@@ -79,20 +246,32 @@ def create_app(database_path=None):
                                 db, query=query, include_inactive=include, limit=50
                             )
                             data["columns"] = [
-                                "ID", "Name", "Email", "Profile status"
+                                "ID",
+                                "Name",
+                                "Email",
+                                "Profile status",
                             ]
                             data["rows"] = [
-                                [p["member_id"], p["first_name"] + " " + p["last_name"],
-                                 p["email"], p["profile_status"]]
+                                [
+                                    p["member_id"],
+                                    p["first_name"] + " " + p["last_name"],
+                                    p["email"],
+                                    p["profile_status"],
+                                ]
                                 for p in people
                             ]
                             data["count"] = len(people)
                     elif kind == "subscriptions":
                         data["columns"] = [
-                            "ID", "Primary member", "Plan", "Status", "Billing"
+                            "ID",
+                            "Primary member",
+                            "Plan",
+                            "Status",
+                            "Billing",
                         ]
                         data["rows"] = [
-                            list(row) for row in db.execute(
+                            list(row)
+                            for row in db.execute(
                                 "SELECT s.subscription_id, "
                                 "m.first_name || ' ' || m.last_name, "
                                 "p.plan_name, s.subscription_status, "
@@ -104,11 +283,16 @@ def create_app(database_path=None):
                         ]
                     elif kind == "billing":
                         data["columns"] = [
-                            "Invoice", "Subscription", "Due", "Total (cents)",
-                            "Paid (cents)", "Balance (cents)"
+                            "Invoice",
+                            "Subscription",
+                            "Due",
+                            "Total (cents)",
+                            "Paid (cents)",
+                            "Balance (cents)",
                         ]
                         data["rows"] = [
-                            list(row) for row in db.execute(
+                            list(row)
+                            for row in db.execute(
                                 "SELECT i.invoice_id, i.subscription_id, i.due_date,"
                                 "i.total_cents, "
                                 "COALESCE(SUM(CASE WHEN p.payment_result='success' "
@@ -125,10 +309,14 @@ def create_app(database_path=None):
                         ]
                     else:
                         data["columns"] = [
-                            "Visit", "Member", "Checked in (UTC)", "Checked out (UTC)"
+                            "Visit",
+                            "Member",
+                            "Checked in (UTC)",
+                            "Checked out (UTC)",
                         ]
                         data["rows"] = [
-                            list(row) for row in db.execute(
+                            list(row)
+                            for row in db.execute(
                                 "SELECT c.checkin_id, "
                                 "m.first_name || ' ' || m.last_name,"
                                 "c.checkin_at, COALESCE(c.checkout_at, 'Open') "
@@ -138,8 +326,9 @@ def create_app(database_path=None):
                             ).fetchall()
                         ]
             except (sqlite3.Error, OSError) as exc:
-                # Don't leak filesystem paths, SQL statements or stack traces.
-                application.logger.warning("Staff page database access failed: %s", type(exc).__name__)
+                application.logger.warning(
+                    "Staff page database access failed: %s", type(exc).__name__
+                )
                 data["error"] = (
                     "The database could not be read. Check initialization and "
                     "the configured database path."
@@ -147,30 +336,51 @@ def create_app(database_path=None):
                 data["rows"] = []
                 status = 503
 
-        return render_template(
-            "staff_page.html", title=heading, subtitle=subtitle,
-            page=kind, nav=NAVIGATION, **data,
-        ), status
+        return (
+            render_template(
+                "staff_page.html",
+                title=heading,
+                subtitle=subtitle,
+                page=kind,
+                nav=nav,
+                **data,
+            ),
+            status,
+        )
 
     @application.get("/")
+    @login_required
+    @role_required(ROLE_ADMIN, ROLE_STAFF)
     def overview():
         return render_page("overview")
 
     @application.get("/members")
+    @login_required
+    @role_required(ROLE_ADMIN, ROLE_STAFF)
     def members():
         return render_page("members")
 
     @application.get("/subscriptions")
+    @login_required
+    @role_required(ROLE_ADMIN, ROLE_STAFF)
     def subscriptions():
         return render_page("subscriptions")
 
     @application.get("/billing")
+    @login_required
+    @role_required(ROLE_ADMIN, ROLE_STAFF)
     def billing():
         return render_page("billing")
 
+    # Register blueprints
+    application.register_blueprint(auth_bp)
+    application.register_blueprint(admin_bp)
+    application.register_blueprint(portal_bp)
 
-    register_member_routes(application, NAVIGATION)
-    register_attendance_routes(application, NAVIGATION)
+    # Attach member and attendance forms
+    register_member_routes(application, STAFF_NAV)
+    register_attendance_routes(application, STAFF_NAV)
+
     return application
 
 
