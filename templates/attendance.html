@@ -58,7 +58,7 @@
               <td>{{ person.email }}</td>
               <td>{{ person.profile_status }}</td>
               <td>
-                <a href="{{ url_for('attendance', member_id=person.member_id, q=query, page=pagination.page if pagination else 1) }}">
+<a href="{{ url_for('attendance', member_id=person.member_id, q=query, page=pagination.page if pagination else 1) }}#member-attendance">
                   View attendance
                 </a>
               </td>
@@ -108,7 +108,7 @@
 </section>
 
 {% if selected_member %}
-  <section class="panel">
+  <section class="panel" id="member-attendance" tabindex="-1">
     <h2>Member attendance</h2>
 
     <p>
