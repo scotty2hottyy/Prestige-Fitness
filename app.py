@@ -15,6 +15,7 @@ from flask import Flask, render_template, request
 from database.connection import DEFAULT_DB_PATH, connect_database
 from services.members import search_members
 from member_routes import register_member_routes
+from attendance_routes import register_attendance_routes
 
 
 PAGES = {
@@ -167,11 +168,9 @@ def create_app(database_path=None):
     def billing():
         return render_page("billing")
 
-    @application.get("/attendance")
-    def attendance():
-        return render_page("attendance")
 
     register_member_routes(application, NAVIGATION)
+    register_attendance_routes(application, NAVIGATION)
     return application
 
 

@@ -1,0 +1,184 @@
+{% extends "base.html" %}
+
+{% block title %}Attendance{% endblock %}
+{% block heading %}Attendance{% endblock %}
+{% block subtitle %}Member check-in, check-out, and visit history{% endblock %}
+
+{% block content %}
+
+{% if error %}
+  <div class="error" role ="alert">{{ error }}</div>
+  {% endif %}
+
+{% if notice %}
+  <div class="notice" role="status">{{ notice }}</div>
+{% endif %}
+
+<section class="panel">
+  <h2>Find a member</h2>
+
+  <form class="filters" method="get" action="{{ url_for('attendance') }}">
+    <label for="member-query">Search by name, email, or member ID</label>
+    <div class="filter-row">
+      <input
+        id="member-query"
+        type="search"
+        name="q"
+        maxlength="100"
+        value="{{ query }}"
+        placeholder="Search members"
+      >
+      <button type="submit">Search</button>
+    </div>
+  </form>
+
+  {% if members %}
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Member ID</th>
+            <th>Name</th>
+            <th>Email</th>
+            <th>Profile status</th>
+            <th>Action</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for person in members %}
+            <tr>
+              <td>{{ person.member_id }}</td>
+              <td>{{ person.first_name }} {{ person.last_name }}</td>
+              <td>{{ person.email }}</td>
+              <td>{{ person.profile_status }}</td>
+              <td>
+                <a href="{{ url_for('attendance', member_id=person.member_id, q=query) }}">
+                  View attendance
+                </a>
+              </td>
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  {% elif query %}
+    <p class="empty">No matching members found.</p>
+  {% endif %}
+</section>
+
+{% if selected_member %}
+  <section class="panel">
+    <h2>Member attendance</h2>
+
+    <p>
+      <strong>{{ selected_member.first_name }} {{ selected_member.last_name }}</strong>
+      · Member #{{ selected_member.member_id }}
+    </p>
+
+    {% if eligibility_error %}
+      <div class="error" role="alert">
+        This member is not currently eligible to check in: {{ eligibility_error }}
+      </div>
+    {% else %}
+      <div class="notice" role="status">
+        This member is currently eligible to check in.
+      </div>
+    {% endif %}
+
+    {% set open_visits = history | selectattr('checkout_at', 'equalto', none) | list %}
+
+    {% if not open_visits and not eligibility_error and staff %}
+      <h3>Check in member</h3>
+
+      <form method="post" action="{{ url_for('attendance_checkin') }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+        <input type="hidden" name="member_id" value="{{ selected_member.member_id }}">
+        <input type="hidden" name="q" value="{{ query }}">
+
+        <div class="form-field">
+          <label for="checkin-staff">Recording staff member</label>
+          <select id="checkin-staff" name="staff_id" required>
+            <option value="">Select staff member</option>
+            {% for employee in staff %}
+              <option value="{{ employee.staff_id }}">
+                {{ employee.first_name }} {{ employee.last_name }}
+                ({{ employee.role }})
+              </option>
+            {% endfor %}
+          </select>
+        </div>
+
+        <div class="form-actions">
+          <button type="submit">Check in</button>
+        </div>
+      </form>
+    {% elif not staff %}
+      <p class="hint">No active staff members are available to record attendance.</p>
+    {% endif %}
+
+    <h3>Visit history</h3>
+
+    {% if history %}
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th>Visit ID</th>
+              <th>Check-in (UTC)</th>
+              <th>Check-out (UTC)</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for visit in history %}
+              <tr>
+                <td>{{ visit.checkin_id }}</td>
+                <td>{{ visit.checkin_at }}</td>
+                <td>{{ visit.checkout_at or "Still checked in" }}</td>
+                <td>
+                  {% if visit.checkout_at is none %}
+                    <form method="post" action="{{ url_for('attendance_checkout') }}">
+                      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                      <input type="hidden" name="member_id" value="{{ selected_member.member_id }}">
+                      <input type="hidden" name="checkin_id" value="{{ visit.checkin_id }}">
+                      <input type="hidden" name="q" value="{{ query }}">
+
+                      <label for="checkout-staff-{{ visit.checkin_id }}">
+                        Recording staff
+                      </label>
+                      <select
+                        id="checkout-staff-{{ visit.checkin_id }}"
+                        name="staff_id"
+                        required
+                      >
+                        <option value="">Select staff member</option>
+                        {% for employee in staff %}
+                          <option value="{{ employee.staff_id }}">
+                            {{ employee.first_name }} {{ employee.last_name }}
+                          </option>
+                        {% endfor %}
+                      </select>
+
+                      <button type="submit">Check out</button>
+                    </form>
+                  {% else %}
+                    Completed
+                  {% endif %}
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="empty">This member has no recorded visits yet.</p>
+    {% endif %}
+  </section>
+{% endif %}
+
+<p class="hint">
+  Local demonstration only. Staff selection is not authentication or authorization.
+  All attendance times are recorded in UTC.
+</p>
+
+{% endblock %}
