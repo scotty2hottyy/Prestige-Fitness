@@ -33,7 +33,11 @@ import argparse
 import os
 from pathlib import Path
 import sqlite3
+import sys
 from typing import Optional
+
+if __package__ in (None, ""):
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from database.connection import connect_database
 from database.migrations import apply_migrations
