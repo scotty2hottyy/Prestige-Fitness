@@ -118,7 +118,7 @@ class AttendanceInterfaceTests(unittest.TestCase):
         self.assertEqual(selected.status_code, 200)
         self.assertIn(b"Member attendance", selected.data)
         self.assertIn(
-            f"/attendance?member_id={self.member_id}&amp;q=Taylor#member-attendance".encode(),
+            f"/attendance?member_id={self.member_id}&amp;q=Taylor&amp;page=1#member-attendance".encode(),
             response.data,
         )
 

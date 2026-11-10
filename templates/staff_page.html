@@ -16,13 +16,17 @@
         {% if include_inactive %}checked{% endif %}> Include inactive</label>
       <button type="submit">Search</button>
     </div>
-    <p id="search-help" class="hint">Search member profiles. Registration and editing use validated staff demonstration forms.</p>
+    <p id="search-help" class="hint">Search member profiles by name, email, or member ID.</p>
   </form>
   {% endif %}
   <section class="panel" aria-label="{{ title }} records">
     <div class="panel-top">
       <h2>{{ title }}{% if page == "overview" %} totals{% endif %}</h2>
-      <p>{% if count is not none %}{{ count }} matching records{% else %}Showing up to 50 recent records{% endif %}</p>
+      {% if pagination %}
+      <p>{{ pagination.total_records }} matching record{{ 's' if pagination.total_records != 1 else '' }} · Page {{ pagination.page }} of {{ pagination.total_pages }}</p>
+      {% elif count is not none %}
+      <p>{{ count }} matching record{{ 's' if count != 1 else '' }}</p>
+      {% endif %}
     </div>
     {% if rows %}
     <div class="table-scroll"><table>
@@ -32,6 +36,41 @@
     {% elif not error and not notice %}
     <p class="empty">No matching records.</p>
     {% endif %}
+
+    {% if pagination and pagination.total_pages > 1 %}
+    <nav class="pagination-container" aria-label="{{ title }} pagination">
+      <div class="pagination-info">
+        Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total_records }} total records)
+      </div>
+      <div class="pagination-nav">
+        {% if pagination.has_prev %}
+          <a class="pagination-link pagination-prev" href="{{ page_url(pagination.prev_page) }}" aria-label="Previous page">Previous</a>
+        {% else %}
+          <span class="pagination-link disabled pagination-prev" aria-disabled="true">Previous</span>
+        {% endif %}
+
+        {% for p in pagination.page_numbers %}
+          {% if p == pagination.page %}
+            <span class="pagination-link current" aria-current="page">{{ p }}</span>
+          {% else %}
+            <a class="pagination-link" href="{{ page_url(p) }}" aria-label="Page {{ p }}">{{ p }}</a>
+          {% endif %}
+        {% endfor %}
+
+        {% if pagination.has_next %}
+          <a class="pagination-link pagination-next" href="{{ page_url(pagination.next_page) }}" aria-label="Next page">Next</a>
+        {% else %}
+          <span class="pagination-link disabled pagination-next" aria-disabled="true">Next</span>
+        {% endif %}
+      </div>
+    </nav>
+    {% elif pagination and pagination.total_records > 0 %}
+    <div class="pagination-container">
+      <div class="pagination-info">
+        Page 1 of 1 ({{ pagination.total_records }} total records)
+      </div>
+    </div>
+    {% endif %}
   </section>
-  <p class="hint">Member profile registration, editing and deactivation are available via the Members page. Other staff pages remain read-only. Simulated login and authorization are not implemented; use fictional local demonstration data only.</p>
+  <p class="hint">Member profile registration, editing, and deactivation are available via the Members page. Subscriptions and billing records are managed by staff.</p>
 {% endblock %}

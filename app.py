@@ -16,7 +16,8 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 from database.connection import DEFAULT_DB_PATH, connect_database
 from database.migrations import has_auth_schema
-from services.members import search_members
+from services.members import count_members, search_members
+from services.pagination import PER_PAGE, paginate, parse_page_number
 from member_routes import register_member_routes
 from attendance_routes import register_attendance_routes
 from auth_routes import (
@@ -221,6 +222,8 @@ def create_app(database_path=None):
         db_path = Path(application.config["DATABASE_PATH"])
         user = get_current_user()
         nav = get_navigation_for_user(user)
+        page_num = parse_page_number(request.args.get("page"))
+        pagination = None
 
         if not db_path.is_file():
             data["notice"] = (
@@ -254,8 +257,14 @@ def create_app(database_path=None):
                             data["error"] = "Search must contain 100 characters or fewer."
                             status = 400
                         else:
+                            total_records = count_members(db, query=query, include_inactive=include)
+                            pagination = paginate(total_records, page_num, per_page=PER_PAGE)
                             people = search_members(
-                                db, query=query, include_inactive=include, limit=50
+                                db,
+                                query=query,
+                                include_inactive=include,
+                                limit=pagination["per_page"],
+                                offset=pagination["offset"],
                             )
                             data["columns"] = [
                                 "ID",
@@ -272,8 +281,10 @@ def create_app(database_path=None):
                                 ]
                                 for p in people
                             ]
-                            data["count"] = len(people)
+                            data["count"] = pagination["total_records"]
                     elif kind == "subscriptions":
+                        total_records = db.execute("SELECT COUNT(*) FROM Subscriptions").fetchone()[0]
+                        pagination = paginate(total_records, page_num, per_page=PER_PAGE)
                         data["columns"] = [
                             "ID",
                             "Primary member",
@@ -290,10 +301,14 @@ def create_app(database_path=None):
                                 "s.billing_frequency FROM Subscriptions s "
                                 "JOIN Members m ON m.member_id=s.primary_member_id "
                                 "JOIN MembershipPlans p ON p.plan_id=s.plan_id "
-                                "ORDER BY s.subscription_id DESC LIMIT 50"
+                                "ORDER BY s.subscription_id DESC LIMIT ? OFFSET ?",
+                                (pagination["per_page"], pagination["offset"]),
                             ).fetchall()
                         ]
+                        data["count"] = pagination["total_records"]
                     elif kind == "billing":
+                        total_records = db.execute("SELECT COUNT(*) FROM Invoices").fetchone()[0]
+                        pagination = paginate(total_records, page_num, per_page=PER_PAGE)
                         data["columns"] = [
                             "Invoice",
                             "Subscription",
@@ -316,10 +331,14 @@ def create_app(database_path=None):
                                 "FROM Invoices i LEFT JOIN Payments p "
                                 "ON p.invoice_id=i.invoice_id "
                                 "GROUP BY i.invoice_id "
-                                "ORDER BY i.invoice_id DESC LIMIT 50"
+                                "ORDER BY i.invoice_id DESC LIMIT ? OFFSET ?",
+                                (pagination["per_page"], pagination["offset"]),
                             ).fetchall()
                         ]
+                        data["count"] = pagination["total_records"]
                     else:
+                        total_records = db.execute("SELECT COUNT(*) FROM CheckIns").fetchone()[0]
+                        pagination = paginate(total_records, page_num, per_page=PER_PAGE)
                         data["columns"] = [
                             "Visit",
                             "Member",
@@ -334,9 +353,11 @@ def create_app(database_path=None):
                                 "c.checkin_at, COALESCE(c.checkout_at, 'Open') "
                                 "FROM CheckIns c JOIN Members m "
                                 "ON m.member_id=c.member_id "
-                                "ORDER BY c.checkin_at DESC,c.checkin_id DESC LIMIT 50"
+                                "ORDER BY c.checkin_at DESC, c.checkin_id DESC LIMIT ? OFFSET ?",
+                                (pagination["per_page"], pagination["offset"]),
                             ).fetchall()
                         ]
+                        data["count"] = pagination["total_records"]
             except (sqlite3.Error, OSError) as exc:
                 application.logger.warning(
                     "Staff page database access failed: %s", type(exc).__name__
@@ -348,6 +369,12 @@ def create_app(database_path=None):
                 data["rows"] = []
                 status = 503
 
+        def make_page_url(target_page: int) -> str:
+            args = request.args.to_dict()
+            args["page"] = target_page
+            endpoint = request.endpoint or kind
+            return url_for(endpoint, **args)
+
         return (
             render_template(
                 "staff_page.html",
@@ -355,6 +382,8 @@ def create_app(database_path=None):
                 subtitle=subtitle,
                 page=kind,
                 nav=nav,
+                pagination=pagination,
+                page_url=make_page_url,
                 **data,
             ),
             status,

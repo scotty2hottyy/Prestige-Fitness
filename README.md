@@ -172,7 +172,7 @@ On the local Flask server, open `/members`. Staff demonstration workflows now su
 
 All form submissions use validated field allowlists, server-side domain checks, and an app-session anti-CSRF token. On app restart, the ephemeral local-demo session key changes and existing forms must be reloaded. Every database connection is closed, database queries use the existing parameterized member service, and GET does not create or seed a database. Unknown member IDs return 404; missing database setup returns 503.
 
-**Important access limitation:** Simulated staff login/role selection is not implemented yet. These routes are **not authenticated staff-only endpoints**; session form tokens protect against cross-site form submissions but do not establish identity or authorization. Keep Flask bound to localhost and use only synthetic demonstration data. Do **not** expose these write routes to the LAN/internet or real member information. Other staff transaction workflows remain in Issues #23–#25. Physical deletion is intentionally unsupported; the approved lifecycle uses deactivation instead.
+**Authentication & Authorization:** All member management endpoints require an authenticated session and are restricted to Staff and Administrator accounts via server-side role-based access control. All state-changing form submissions validate session anti-CSRF tokens. Physical deletion is intentionally unsupported; the approved lifecycle uses deactivation instead.
 
 Run focused tests:
 
@@ -182,6 +182,16 @@ python -m unittest discover -s tests -p 'test_member_interface.py' -v
 
 **Browser verification evidence:** Visit `/members`, register a fictional member, edit its profile and then deactivate it. Capture screenshots showing the search results, editable form, saved profile and inactive status for the Issue #22 acceptance checklist. Automated tests cover these flows; no screenshots were claimed or created by the GitHub file commits.
 
+## Database-Level Pagination
+
+All four primary database tabs (**Members**, **Subscriptions**, **Billing**, and **Attendance**) feature server-side database-level pagination:
+
+- **50 records per page:** Queries execute with SQL `LIMIT` and `OFFSET` to efficiently paginate large datasets without loading entire tables into memory.
+- **Previous, Next, and Numbered Navigation:** Accessible pagination controls show the total record count and current page (e.g., `Page 1 of 4`) with numbered buttons and boundary handling.
+- **Preserved Search Terms and Filters:** Search queries (`q`), filter toggles (`inactive`), and selected member contexts (`member_id`) are preserved across page changes.
+- **Deterministic Sorting:** Queries enforce unique primary-key tie-breakers (`ORDER BY member_id ASC`, `ORDER BY s.subscription_id DESC`, `ORDER BY i.invoice_id DESC`, `ORDER BY c.checkin_at DESC, c.checkin_id DESC`) to prevent duplicate or omitted records between pages.
+- **Resilient Boundary Handling:** Safely handles empty query results (`Page 1 of 1`), non-integer or negative page arguments (defaults to page 1), and page numbers exceeding the total count (clamps to the final page).
+
 ## Shared staff interface shell (Issue #21)
 
 Launch with `python app.py`, then open the local Flask site. Five read-only pages share an accessible responsive layout, navigation, data tables, and validation messages:
@@ -189,10 +199,10 @@ Launch with `python app.py`, then open the local Flask site. Five read-only page
 | Page | URL | Current functionality |
 |---|---|---|
 | Overview | `/` | Totals for members, subscriptions, invoices, payment attempts, visits |
-| Members | `/members` | Search by name, email or ID; optional inactive profiles; first 50 matches |
-| Subscriptions | `/subscriptions` | Recent subscriptions, primary holder, plan, status and frequency |
-| Billing | `/billing` | Invoice totals, successful paid amounts and outstanding balances, excluding voided debt |
-| Attendance | `/attendance` | Recent check-in and check-out times and member names |
+| Members | `/members` | Search by name, email or ID; optional inactive profiles; paginated at 50 records per page |
+| Subscriptions | `/subscriptions` | Subscriptions directory with plans, status, and billing frequency; paginated at 50 records per page |
+| Billing | `/billing` | Invoice totals, successful paid amounts and outstanding balances; paginated at 50 records per page |
+| Attendance | `/attendance` | Member check-in, check-out, visit history, and member directory; paginated at 50 records per page |
 
 **Database source:** The web application reads `database/prestige_fitness.db` by default or a selected path passed to `create_app(database_path=...)` for tests. It **never seeds, resets, or initializes** a database through GET requests. If no initialized database exists, the UI displays a setup notice or useful database error without writing data. For a disposable demo database in a standalone local Python launcher, construct `create_app(database_path="database/demo.db")` after generating the demo with the documented seed command; no setting or environment override is implied for `python app.py`.
 
