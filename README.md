@@ -89,29 +89,39 @@ python -m database.migrations --db database/prestige_fitness.db
 python -m database.migrations --db database/demo.db
 ```
 
-The migration runner is idempotent, tracks applied scripts in `SchemaMigrations`, and uses strict SQLite transactions with foreign-key validation.
+The migration runner is **atomic and safely recoverable**:
+- Statements are executed sequentially within a single SQLite transaction using `db.execute()`, avoiding `executescript()`'s implicit commits that prevent rollbacks.
+- If a migration statement fails, the entire migration script is rolled back, leaving no partial tables or corrupted states.
+- Applied migrations are recorded in `SchemaMigrations` only upon successful commit.
 
 ### Demo Account Setup
 
-Initial demonstration accounts for all three roles can be created safely using the demo seed script:
+Initial demonstration accounts for all three roles can be created using the demo account script. **Explicitly supplied passwords are required; public default passwords are never used:**
 
 ```bash
-# Seed initial demo accounts into database/demo.db (or prestige_fitness.db):
+# Using CLI arguments:
+python scripts/create_demo_users.py --db database/demo.db \
+  --admin-password "YourAdminPassword123!" \
+  --staff-password "YourStaffPassword123!" \
+  --user-password "YourMemberPassword123!"
+
+# Or using environment variables:
+DEMO_ADMIN_PASSWORD="YourAdminPassword123!" \
+DEMO_STAFF_PASSWORD="YourStaffPassword123!" \
+DEMO_USER_PASSWORD="YourMemberPassword123!" \
 python scripts/create_demo_users.py --db database/demo.db
 ```
 
-**Initial Demonstration Credentials:**
+**Demonstration Accounts Overview:**
 
-| Role | Username | Email | Default Demo Password |
-|---|---|---|---|
-| **Admin** | `admin` | `admin@prestige.example` | `PrestigeAdmin2026!` |
-| **Staff** | `staff` | `staff3@prestige.example` | `PrestigeStaff2026!` |
-| **User (Member)** | `member` | `member001@prestige.example` | `PrestigeMember2026!` |
+| Role | Username | Email | Password Requirement | Linkage |
+|---|---|---|---|---|
+| **Admin** | `admin` | `admin@prestige.example` | Explicit (`--admin-password` or `DEMO_ADMIN_PASSWORD`) | Staff #1 (Manager) |
+| **Staff** | `staff` | `staff3@prestige.example` | Explicit (`--staff-password` or `DEMO_STAFF_PASSWORD`) | Staff #3 (Front Desk) |
+| **User (Member)** | `member` | `member001@prestige.example` | Explicit (`--user-password` or `DEMO_USER_PASSWORD`) | Member #1 (Gym Member) |
 
-Passwords can be customized via environment variables:
-- `DEMO_ADMIN_PASSWORD`
-- `DEMO_STAFF_PASSWORD`
-- `DEMO_USER_PASSWORD`
+**Idempotence & Safety Invariant:**
+Re-running `scripts/create_demo_users.py` on an already-seeded database will **never silently reset existing passwords or reactivate disabled accounts**. Existing accounts are safely preserved without modification.
 
 *Note: Real passwords or private keys must never be committed to git. Plaintext passwords are never stored in the database; all credentials use Werkzeug `scrypt` hashing.*
 
