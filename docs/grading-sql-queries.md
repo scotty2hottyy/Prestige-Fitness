@@ -49,3 +49,12 @@ The expected results below follow from the fixed seed fixture and are asserted b
 - The tests use a **temporary** copy of the synthetic data; no live application database is modified.
 - Business policy decisions, relationship cardinalities, and database constraints remain as documented in [Issues #1–#5](scope-and-workflows.md); no schema or backend-service changes are made for Issue #10.
 - Monetary values are **cents**: divide by 100 only for display. Fixed dates are chosen for grading reproducibility, not to represent today's state.
+
+## Issue #28 - Verification Record
+
+The five grading SQL queries were executed agaisnt the deterministic synthetic demo database and verified using the automated test suite.
+
+**Verification command:**
+
+```bash
+python -m unittest discover -s tests -p 'test_grading_queries.py' -v
