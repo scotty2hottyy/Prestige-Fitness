@@ -1,5 +1,6 @@
 """Issue #21: five staff pages, shared layout, read-only SQL and validation."""
 from pathlib import Path
+import re
 import tempfile
 import unittest
 
@@ -179,6 +180,70 @@ class StaffLayoutTests(unittest.TestCase):
         self.assertIn(b"8000", response.data)
         self.assertIn(b"3000", response.data)
         self.assertIn(b"5000", response.data)
+
+    def test_admin_retains_admin_nav_on_attendance_and_member_pages(self):
+        admin_client = self.app.test_client()
+        self.login(admin_client, role="admin")
+
+        member_id = create_member(
+            self.db, first_name="Admin", last_name="Tester",
+            email="admintester@example.org", date_of_birth="1990-01-01",
+        )
+
+        for endpoint in (
+            "/",
+            "/members",
+            "/members/new",
+            f"/members/{member_id}",
+            f"/members/{member_id}/edit",
+            "/subscriptions",
+            "/billing",
+            "/attendance",
+        ):
+            with self.subTest(endpoint=endpoint):
+                res = admin_client.get(endpoint)
+                self.assertEqual(res.status_code, 200)
+                self.assertIn(b"User Management", res.data)
+                self.assertIn(b'href="/admin/users"', res.data)
+                self.assertIn(b"Admin Settings", res.data)
+                self.assertIn(b'href="/admin/settings"', res.data)
+                self.assertIn(b'href="/attendance"', res.data)
+
+    def test_staff_nav_does_not_contain_admin_links_on_attendance_or_member_pages(self):
+        staff_client = self.app.test_client()
+        self.login(staff_client, role="staff")
+
+        for endpoint in ("/attendance", "/members/new", "/members"):
+            with self.subTest(endpoint=endpoint):
+                res = staff_client.get(endpoint)
+                self.assertEqual(res.status_code, 200)
+                self.assertNotIn(b"User Management", res.data)
+                self.assertNotIn(b'href="/admin/users"', res.data)
+                self.assertNotIn(b"Admin Settings", res.data)
+                self.assertNotIn(b'href="/admin/settings"', res.data)
+                self.assertIn(b'href="/attendance"', res.data)
+
+    def test_sidebar_sticky_and_logout_positioning_css(self):
+        res = self.client.get("/static/style.css")
+        self.assertEqual(res.status_code, 200)
+        css = res.data.decode("utf-8")
+        res.close()
+
+        # Verify sidebar has position: sticky, top: 0, height: 100vh, overflow-y: auto
+        self.assertIn("position: sticky", css)
+        self.assertIn("top: 0", css)
+        self.assertIn("height: 100vh", css)
+        self.assertIn("overflow-y: auto", css)
+
+        # Verify .sidebar-auth-actions does NOT have margin-top: auto
+        # Find .sidebar-auth-actions rule block
+        auth_action_match = re.search(r"\.sidebar-auth-actions\s*\{([^}]+)\}", css)
+        self.assertIsNotNone(auth_action_match)
+        self.assertNotIn("margin-top: auto", auth_action_match.group(1))
+
+        # Verify mobile media query resets sidebar positioning
+        media_section = css[css.find("@media (max-width: 720px)"):css.find("/* Issue #22")]
+        self.assertIn(".sidebar { position: static; height: auto; overflow-y: visible;", media_section)
 
 
 if __name__ == "__main__":

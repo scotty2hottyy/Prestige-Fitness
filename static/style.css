@@ -3,7 +3,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100vh; }
 .shell { min-height: 100vh; display: grid; grid-template-columns: 230px minmax(0, 1fr); }
-.sidebar { background: #152b4b; color: #d6e0ef; padding: 2rem 1.25rem; display: flex; flex-direction: column; gap: 1.5rem; }
+.sidebar { background: #152b4b; color: #d6e0ef; padding: 2rem 1.25rem; display: flex; flex-direction: column; gap: 1.25rem; position: sticky; top: 0; height: 100vh; overflow-y: auto; z-index: 10; }
 .brand { font-size: 1.4rem; font-weight: 800; color: #fff; text-decoration: none; letter-spacing: -.04em; }
 .brand span { color: #84d4ca; }
 .eyebrow { font-size: .73rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #65809f; }
@@ -40,7 +40,7 @@ button:hover { background: #103252; }
 a:focus-visible, button:focus-visible, input:focus-visible { outline: 3px solid #15978b; outline-offset: 2px; }
 @media (max-width: 720px) {
   .shell { display: block; }
-  .sidebar { padding: 1rem; gap: .7rem; }
+  .sidebar { position: static; height: auto; overflow-y: visible; padding: 1rem; gap: .7rem; }
   .sidebar nav { display: flex; gap: .35rem; overflow-x: auto; }
   .nav-link { white-space: nowrap; }
   .sidebar-note { display: none; }
@@ -81,7 +81,7 @@ button.danger:hover { background: #71262b; }
 .status-suspended, .status-overdue { background: #fee2e2; color: #991b1b; }
 .status-canceled, .status-expired { background: #f1f5f9; color: #475569; }
 
-.sidebar-auth-actions { margin-top: auto; padding-top: 1rem; border-top: 1px solid #233e66; }
+.sidebar-auth-actions { padding-top: 1rem; border-top: 1px solid #233e66; }
 .logout-btn { width: 100%; background: #223f66; color: #dbe7f4; border: 1px solid #365682; border-radius: .45rem; padding: .65rem; font-size: .85rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }
 .logout-btn:hover { background: #983c40; color: #fff; border-color: #983c40; }
 .btn-sm { padding: .45rem .75rem; font-size: .8rem; }

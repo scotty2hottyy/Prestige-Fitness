@@ -12,7 +12,7 @@ import sqlite3
 
 from flask import abort, redirect, render_template, request, session, url_for
 
-from auth_routes import login_required, role_required
+from auth_routes import get_current_user, login_required, role_required
 from database.connection import connect_database
 from services.attendance import (
     AttendanceNotFoundError,
@@ -49,7 +49,7 @@ def _validate_token():
         abort(400, description="Form expired or invalid; reload the page and retry.")
 
 
-def register_attendance_routes(app, nav):
+def register_attendance_routes(app, nav=None):
     """Attach attendance lookup and check-in/check-out forms."""
 
     def database_path():
@@ -127,20 +127,26 @@ def register_attendance_routes(app, nav):
             args["page"] = target_page
             return url_for("attendance", **args)
 
+        render_kwargs = {
+            "query": query,
+            "members": members,
+            "selected_member": selected_member,
+            "history": history,
+            "eligibility_error": eligibility_error,
+            "staff": staff,
+            "pagination": pagination,
+            "page_url": make_page_url,
+            "error": error,
+            "notice": notice or messages.get(request.args.get("result")),
+            "csrf_token": _token(),
+        }
+        user = get_current_user()
+        if not user and nav is not None:
+            render_kwargs["nav"] = nav
+
         return render_template(
             "attendance.html",
-            nav=nav,
-            query=query,
-            members=members,
-            selected_member=selected_member,
-            history=history,
-            eligibility_error=eligibility_error,
-            staff=staff,
-            pagination=pagination,
-            page_url=make_page_url,
-            error=error,
-            notice=notice or messages.get(request.args.get("result")),
-            csrf_token=_token(),
+            **render_kwargs,
         ), status
 
     # @app.get("/attendance")

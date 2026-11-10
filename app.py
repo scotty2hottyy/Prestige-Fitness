@@ -142,10 +142,12 @@ def create_app(database_path=None):
     @application.context_processor
     def inject_context():
         user = get_current_user()
+        nav = get_navigation_for_user(user)
         return {
             "csrf_token": get_csrf_token,
             "current_user": user,
-            "get_nav": lambda: get_navigation_for_user(user),
+            "nav": nav,
+            "get_nav": lambda: nav,
         }
 
     @application.before_request
@@ -419,8 +421,8 @@ def create_app(database_path=None):
     application.register_blueprint(portal_bp)
 
     # Attach member and attendance forms
-    register_member_routes(application, STAFF_NAV)
-    register_attendance_routes(application, STAFF_NAV)
+    register_member_routes(application)
+    register_attendance_routes(application)
 
     return application
 
