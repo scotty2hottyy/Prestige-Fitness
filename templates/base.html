@@ -9,7 +9,7 @@
 <body>
   <div class="shell">
     <aside class="sidebar" aria-label="Application navigation">
-      <a class="brand" href="{% if current_user and current_user.role == 'user' %}{{ url_for('portal.overview') }}{% else %}{{ url_for('overview') }}{% endif %}">Prestige<span>Fitness</span></a>
+      <a class="brand" href="{% if current_user and current_user.must_change_password %}{{ url_for('auth.change_password') }}{% elif current_user and current_user.role == 'user' %}{{ url_for('portal.overview') }}{% else %}{{ url_for('overview') }}{% endif %}">Prestige<span>Fitness</span></a>
       <p class="eyebrow">Prestige Worldwide · CSC 4402</p>
 
       {% if current_user %}
@@ -18,6 +18,9 @@
         <p class="user-name"><strong>{{ current_user.full_name or current_user.username }}</strong></p>
         <div class="user-meta">
           <span class="role-badge role-{{ current_user.role }}">{{ current_user.role|upper }}</span>
+          {% if current_user.must_change_password %}
+          <span class="status-badge status-pending">PW Change Required</span>
+          {% endif %}
           <span class="user-sub">{{ current_user.username }}</span>
         </div>
       </div>

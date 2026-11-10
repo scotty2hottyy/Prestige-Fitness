@@ -146,6 +146,7 @@ def seed_demo_users(
                 role=role,
                 staff_id=acc["staff_id"],
                 member_id=acc["member_id"],
+                must_change_password=0,
             )
             user["action"] = "created"
             created_or_preserved.append(user)

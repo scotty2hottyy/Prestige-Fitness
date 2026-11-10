@@ -75,7 +75,7 @@ def authenticate_user(
     row = db.execute(
         """
         SELECT user_id, username, email, password_hash, role, staff_id, member_id,
-               is_active, created_at, last_login_at
+               is_active, must_change_password, created_at, last_login_at
         FROM UserAccounts
         WHERE LOWER(username) = ? OR LOWER(email) = ?
         """,
@@ -91,6 +91,9 @@ def authenticate_user(
 
     if not user["is_active"]:
         raise AccountDeactivatedError("This account has been deactivated. Contact an administrator.")
+
+    # Ensure must_change_password is an integer (0 or 1)
+    user["must_change_password"] = int(user.get("must_change_password", 0))
 
     # Update last login timestamp in UTC
     now_utc = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -116,8 +119,12 @@ def create_user_account(
     staff_id: Optional[int] = None,
     member_id: Optional[int] = None,
     is_active: int = 1,
+    must_change_password: int = 1,
 ) -> Dict[str, Any]:
-    """Create a new user account with hashed password and role-specific link."""
+    """Create a new user account with hashed password and role-specific link.
+    
+    By default, new accounts require a password change on first login (must_change_password=1).
+    """
     clean_username = username.strip()
     clean_email = email.strip().lower()
 
@@ -174,8 +181,8 @@ def create_user_account(
             """
             INSERT INTO UserAccounts (
                 username, email, password_hash, role, staff_id, member_id,
-                is_active, created_at
-            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                is_active, must_change_password, created_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
             """,
             (
                 clean_username,
@@ -185,6 +192,7 @@ def create_user_account(
                 staff_id,
                 member_id,
                 1 if is_active else 0,
+                1 if must_change_password else 0,
                 now_utc,
             ),
         )
@@ -198,6 +206,7 @@ def create_user_account(
         "staff_id": staff_id,
         "member_id": member_id,
         "is_active": 1 if is_active else 0,
+        "must_change_password": 1 if must_change_password else 0,
         "created_at": now_utc,
         "last_login_at": None,
     }
@@ -208,7 +217,7 @@ def get_user_by_id(db: sqlite3.Connection, user_id: int) -> Optional[Dict[str, A
     row = db.execute(
         """
         SELECT u.user_id, u.username, u.email, u.role, u.staff_id, u.member_id,
-               u.is_active, u.created_at, u.last_login_at,
+               u.is_active, u.must_change_password, u.created_at, u.last_login_at,
                CASE 
                    WHEN u.staff_id IS NOT NULL THEN s.first_name || ' ' || s.last_name
                    WHEN u.member_id IS NOT NULL THEN m.first_name || ' ' || m.last_name
@@ -221,7 +230,11 @@ def get_user_by_id(db: sqlite3.Connection, user_id: int) -> Optional[Dict[str, A
         """,
         (user_id,),
     ).fetchone()
-    return dict(row) if row else None
+    if not row:
+        return None
+    user = dict(row)
+    user["must_change_password"] = int(user.get("must_change_password", 0))
+    return user
 
 
 def list_users(
@@ -231,7 +244,7 @@ def list_users(
     rows = db.execute(
         """
         SELECT u.user_id, u.username, u.email, u.role, u.staff_id, u.member_id,
-               u.is_active, u.created_at, u.last_login_at,
+               u.is_active, u.must_change_password, u.created_at, u.last_login_at,
                CASE 
                    WHEN u.staff_id IS NOT NULL THEN s.first_name || ' ' || s.last_name
                    WHEN u.member_id IS NOT NULL THEN m.first_name || ' ' || m.last_name
@@ -245,7 +258,12 @@ def list_users(
         """,
         (limit, offset),
     ).fetchall()
-    return [dict(r) for r in rows]
+    result = []
+    for r in rows:
+        d = dict(r)
+        d["must_change_password"] = int(d.get("must_change_password", 0))
+        result.append(d)
+    return result
 
 
 def set_user_active_status(
@@ -260,12 +278,100 @@ def set_user_active_status(
 
 
 def update_user_password(
-    db: sqlite3.Connection, user_id: int, new_password: str
+    db: sqlite3.Connection,
+    user_id: int,
+    new_password: str,
+    must_change_password: Optional[int] = None,
 ) -> None:
-    """Update a user's password."""
+    """Update a user's password, optionally updating must_change_password flag."""
     p_hash = hash_password(new_password)
     with transaction(db):
+        if must_change_password is not None:
+            db.execute(
+                "UPDATE UserAccounts SET password_hash = ?, must_change_password = ? WHERE user_id = ?",
+                (p_hash, 1 if must_change_password else 0, user_id),
+            )
+        else:
+            db.execute(
+                "UPDATE UserAccounts SET password_hash = ? WHERE user_id = ?",
+                (p_hash, user_id),
+            )
+
+
+def reset_user_temporary_password(
+    db: sqlite3.Connection, user_id: int, temporary_password: str
+) -> Dict[str, Any]:
+    """Reset a user's password to a temporary password, requiring change on next login."""
+    if not temporary_password:
+        raise ValidationError("Temporary password is required.")
+    if len(temporary_password) < 8:
+        raise ValidationError("Temporary password must be at least 8 characters long.")
+
+    user = get_user_by_id(db, user_id)
+    if not user:
+        raise ValidationError(f"User #{user_id} not found.")
+
+    p_hash = hash_password(temporary_password)
+    with transaction(db):
         db.execute(
-            "UPDATE UserAccounts SET password_hash = ? WHERE user_id = ?",
+            """
+            UPDATE UserAccounts
+            SET password_hash = ?, must_change_password = 1
+            WHERE user_id = ?
+            """,
             (p_hash, user_id),
+        )
+
+    updated = get_user_by_id(db, user_id)
+    return updated or user
+
+
+def change_user_password(
+    db: sqlite3.Connection,
+    user_id: int,
+    current_password: str,
+    new_password: str,
+    confirm_password: str,
+) -> None:
+    """Change a user's password, validating credentials and password difference.
+    
+    Enforces:
+    - Current password matches stored hash.
+    - New password matches confirm_password.
+    - New password has minimum length of 8 characters.
+    - New password is different from the temporary/current password.
+    - Clears must_change_password flag (sets to 0).
+    """
+    if not current_password:
+        raise ValidationError("Current/temporary password is required.")
+    if not new_password:
+        raise ValidationError("New password is required.")
+    if new_password != confirm_password:
+        raise ValidationError("New passwords do not match.")
+    if len(new_password) < 8:
+        raise ValidationError("New password must be at least 8 characters long.")
+
+    row = db.execute(
+        "SELECT password_hash FROM UserAccounts WHERE user_id = ?",
+        (user_id,),
+    ).fetchone()
+    if not row:
+        raise ValidationError(f"User #{user_id} not found.")
+
+    stored_hash = row["password_hash"]
+    if not verify_password(stored_hash, current_password):
+        raise InvalidCredentialsError("Current password is incorrect.")
+
+    if verify_password(stored_hash, new_password):
+        raise ValidationError("New password must be different from the temporary password.")
+
+    new_hash = hash_password(new_password)
+    with transaction(db):
+        db.execute(
+            """
+            UPDATE UserAccounts
+            SET password_hash = ?, must_change_password = 0
+            WHERE user_id = ?
+            """,
+            (new_hash, user_id),
         )

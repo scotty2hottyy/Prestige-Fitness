@@ -35,8 +35,11 @@ from services.auth import (
     AccountDeactivatedError,
     AuthError,
     InvalidCredentialsError,
+    ValidationError,
     authenticate_user,
+    change_user_password,
     get_user_by_id,
+    reset_user_temporary_password,
 )
 
 auth_bp = Blueprint("auth", __name__)
@@ -68,6 +71,7 @@ def get_current_user() -> Optional[dict]:
             "staff_id": session.get("staff_id"),
             "member_id": session.get("member_id"),
             "full_name": session.get("full_name") or session.get("username", ""),
+            "must_change_password": bool(session.get("must_change_password", False)),
         }
 
         # If database is accessible and has UserAccounts, verify account is still active
@@ -85,6 +89,8 @@ def get_current_user() -> Optional[dict]:
                                     g._current_user = None
                                     return None
                                 cached_user.update(db_user)
+                                session["must_change_password"] = bool(db_user.get("must_change_password", 0))
+                                cached_user["must_change_password"] = session["must_change_password"]
                             elif not current_app.config.get("TESTING") and db.execute("SELECT COUNT(*) FROM UserAccounts").fetchone()[0] > 0:
                                 session.clear()
                                 g._current_user = None
@@ -210,7 +216,12 @@ def login():
                         session["staff_id"] = authenticated_user.get("staff_id")
                         session["member_id"] = authenticated_user.get("member_id")
                         session["full_name"] = full_name
+                        must_change = bool(authenticated_user.get("must_change_password", 0))
+                        session["must_change_password"] = must_change
                         session["_csrf_token"] = secrets.token_hex(32)
+
+                        if must_change:
+                            return redirect(url_for("auth.change_password"), code=303)
 
                         target = next_url if is_safe_redirect_url(next_url) else role_home_url(authenticated_user["role"])
                         return redirect(target, code=303)
@@ -237,3 +248,60 @@ def logout():
     """Clear session and redirect to login page."""
     session.clear()
     return redirect(url_for("auth.login", logout="1"), code=303)
+
+
+@auth_bp.route("/change-password", methods=["GET", "POST"])
+@login_required
+def change_password():
+    """Mandatory or self-service password change route."""
+    user = get_current_user()
+    if not user:
+        return redirect(url_for("auth.login"), code=303)
+
+    error = None
+    notice = None
+    must_change = bool(user.get("must_change_password", False))
+
+    if request.method == "POST":
+        current_password = request.form.get("current_password", "")
+        new_password = request.form.get("new_password", "")
+        confirm_password = request.form.get("confirm_password", "")
+
+        db_path_str = current_app.config.get("DATABASE_PATH")
+        db_path = Path(db_path_str) if db_path_str else None
+
+        if not db_path or not db_path.is_file():
+            error = "Database is not available. Please try again later."
+        else:
+            try:
+                with closing(connect_database(db_path)) as db:
+                    change_user_password(
+                        db,
+                        user_id=user["user_id"],
+                        current_password=current_password,
+                        new_password=new_password,
+                        confirm_password=confirm_password,
+                    )
+
+                # Clear must_change_password from session and request context
+                session["must_change_password"] = False
+                if hasattr(g, "_current_user") and g._current_user:
+                    g._current_user["must_change_password"] = False
+
+                flash("Your password has been changed successfully.", "notice")
+                target = role_home_url(user["role"])
+                return redirect(target, code=303)
+
+            except (ValidationError, InvalidCredentialsError) as exc:
+                error = str(exc)
+            except (sqlite3.Error, OSError) as exc:
+                current_app.logger.exception("Password update failed")
+                error = "A database error occurred. Please try again later."
+
+    return render_template(
+        "change_password.html",
+        user=user,
+        must_change=must_change,
+        error=error,
+        notice=notice,
+    )

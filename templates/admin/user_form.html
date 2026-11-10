@@ -51,6 +51,21 @@
         minlength="8"
         placeholder="At least 8 characters"
       >
+      <span class="hint">Provide an initial/temporary password (minimum 8 characters)</span>
+    </div>
+
+    <div class="form-field full-width">
+      <label class="checkbox-label" for="must_change_password">
+        <input
+          id="must_change_password"
+          type="checkbox"
+          name="must_change_password"
+          value="1"
+          {% if values.must_change_password == '1' %}checked{% endif %}
+        >
+        <strong>Require password change on first login</strong> (Temporary Password)
+      </label>
+      <span class="hint">When checked, the user must establish a new permanent password immediately upon first sign-in before accessing features.</span>
     </div>
 
     <div class="form-field">

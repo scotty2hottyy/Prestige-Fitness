@@ -35,6 +35,7 @@
           <th>Role</th>
           <th>Linked Entity</th>
           <th>Status</th>
+          <th>Password</th>
           <th>Last Login (UTC)</th>
           <th>Action</th>
         </tr>
@@ -62,8 +63,16 @@
               <span class="status-badge status-canceled">Deactivated</span>
             {% endif %}
           </td>
+          <td>
+            {% if u.must_change_password %}
+              <span class="status-badge status-pending" title="Must change password upon next sign-in">Temporary</span>
+            {% else %}
+              <span class="status-badge status-active">Permanent</span>
+            {% endif %}
+          </td>
           <td>{{ u.last_login_at or "Never" }}</td>
           <td>
+            <a href="{{ url_for('admin.user_reset_password', user_id=u.user_id) }}" class="btn-sm action-link" style="padding: 0.45rem 0.65rem; text-decoration: none; margin-right: 0.35rem;">Reset PW</a>
             {% if current_user.user_id != u.user_id %}
             <form method="post" action="{{ url_for('admin.user_toggle_status', user_id=u.user_id) }}" style="display:inline;">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() if csrf_token is callable else csrf_token }}">

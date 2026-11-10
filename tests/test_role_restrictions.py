@@ -57,6 +57,7 @@ class RoleRestrictionsTests(unittest.TestCase):
             password="AdminPassword123!",
             role=ROLE_ADMIN,
             staff_id=1,
+            must_change_password=0,
         )
         self.staff_user = create_user_account(
             self.db,
@@ -65,6 +66,7 @@ class RoleRestrictionsTests(unittest.TestCase):
             password="StaffPassword123!",
             role=ROLE_STAFF,
             staff_id=2,
+            must_change_password=0,
         )
         self.member_user = create_user_account(
             self.db,
@@ -73,6 +75,7 @@ class RoleRestrictionsTests(unittest.TestCase):
             password="MemberPassword123!",
             role=ROLE_USER,
             member_id=self.member_id,
+            must_change_password=0,
         )
 
         self.app = create_app(database_path=self.db_path)
