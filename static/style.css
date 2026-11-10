@@ -101,3 +101,67 @@ button.danger:hover { background: #71262b; }
 .auth-footer-help { margin-top: 1.8rem; padding-top: 1.2rem; border-top: 1px solid #e6eaf1; }
 .auth-footer-help code { background: #f1f4f8; padding: .15rem .35rem; border-radius: .3rem; font-size: .82rem; }
 
+/* Pagination Navigation */
+.pagination-container {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
+  border-top: 1px solid #e6eaf1;
+}
+.pagination-info {
+  font-size: 0.88rem;
+  color: #576a84;
+}
+.pagination-nav {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex-wrap: wrap;
+}
+.pagination-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.2rem;
+  height: 2.2rem;
+  padding: 0 0.65rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #1c456b;
+  background: #f3f6fa;
+  border: 1px solid #c8d5e5;
+  border-radius: 0.4rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+}
+.pagination-link:hover:not(.disabled) {
+  background: #1c456b;
+  color: #fff;
+  border-color: #1c456b;
+}
+.pagination-link.current {
+  background: #1c456b;
+  color: #fff;
+  border-color: #1c456b;
+  cursor: default;
+}
+.pagination-link.disabled {
+  color: #a0aec0;
+  background: #f8fafc;
+  border-color: #e2e8f0;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+@media (max-width: 720px) {
+  .pagination-container {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+

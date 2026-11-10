@@ -1,7 +1,7 @@
-"""Local demonstration attendance interface (Issue #25).
+"""Staff attendance and visit management interface (Issue #25).
 
-These routes are for fictional local demo data only. They do not provide
-authentication or authorization.
+Provides check-in, check-out, and visit history.
+Protected by authentication and role-based access control.
 """
 from contextlib import closing
 from datetime import datetime, timezone
@@ -24,9 +24,11 @@ from services.attendance import (
 )
 from services.members import (
     MemberNotFoundError,
+    count_members,
     get_member,
     search_members,
 )
+from services.pagination import PER_PAGE, paginate, parse_page_number
 
 
 def _token():
@@ -67,6 +69,8 @@ def register_attendance_routes(app, nav):
         history = []
         eligibility_error = None
         staff = []
+        page_num = parse_page_number(request.args.get("page"))
+        pagination = None
 
         try:
             with closing(connect_database(path)) as db:
@@ -74,7 +78,15 @@ def register_attendance_routes(app, nav):
                     error = "Search must contain 100 characters or fewer."
                     status = 400
                 else:
-                    members = search_members(db, query=query, limit=50)
+                    total_members = count_members(db, query=query, include_inactive=False)
+                    pagination = paginate(total_members, page_num, per_page=PER_PAGE)
+                    members = search_members(
+                        db,
+                        query=query,
+                        include_inactive=False,
+                        limit=pagination["per_page"],
+                        offset=pagination["offset"],
+                    )
 
                 if member_id not in (None, ""):
                     try:
@@ -110,6 +122,11 @@ def register_attendance_routes(app, nav):
             "checkout": "Check-out recorded successfully.",
         }
 
+        def make_page_url(target_page: int) -> str:
+            args = request.args.to_dict()
+            args["page"] = target_page
+            return url_for("attendance", **args)
+
         return render_template(
             "attendance.html",
             nav=nav,
@@ -119,6 +136,8 @@ def register_attendance_routes(app, nav):
             history=history,
             eligibility_error=eligibility_error,
             staff=staff,
+            pagination=pagination,
+            page_url=make_page_url,
             error=error,
             notice=notice or messages.get(request.args.get("result")),
             csrf_token=_token(),

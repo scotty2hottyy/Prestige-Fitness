@@ -97,17 +97,8 @@ def get_member(db, member_id):
     return _get_row(db, member_id)
 
 
-def search_members(db, query="", *, include_inactive=False, limit=100):
-    """Find members by name, email, or exact ID (no full-table SQL injection).
-
-    Empty query lists members, ordered by ID. Search is case-insensitive.
-    """
-    if not isinstance(query, str):
-        raise ValueError("Search query must be text")
-    if type(limit) is not int or not 1 <= limit <= 500:
-        raise ValueError("limit must be between 1 and 500")
-    if type(include_inactive) is not bool:
-        raise ValueError("include_inactive must be boolean")
+def _build_member_search_where(query="", include_inactive=False):
+    """Build WHERE clause and parameter list for member search."""
     clauses = []
     params = []
     if not include_inactive:
@@ -125,9 +116,38 @@ def search_members(db, query="", *, include_inactive=False, limit=100):
         )
         params.extend((pattern, pattern, pattern, normalized))
     where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    return where, params
+
+
+def count_members(db, query="", *, include_inactive=False) -> int:
+    """Count total matching members for pagination."""
+    if not isinstance(query, str):
+        raise ValueError("Search query must be text")
+    if type(include_inactive) is not bool:
+        raise ValueError("include_inactive must be boolean")
+    where, params = _build_member_search_where(query, include_inactive)
+    row = db.execute(f"SELECT COUNT(*) FROM Members {where}", params).fetchone()
+    return row[0] if row else 0
+
+
+def search_members(db, query="", *, include_inactive=False, limit=100, offset=0):
+    """Find members by name, email, or exact ID (no full-table SQL injection).
+
+    Empty query lists members, ordered by ID. Search is case-insensitive.
+    Supports deterministic pagination with limit and offset.
+    """
+    if not isinstance(query, str):
+        raise ValueError("Search query must be text")
+    if type(limit) is not int or not 1 <= limit <= 500:
+        raise ValueError("limit must be between 1 and 500")
+    if type(offset) is not int or offset < 0:
+        raise ValueError("offset must be a non-negative integer")
+    if type(include_inactive) is not bool:
+        raise ValueError("include_inactive must be boolean")
+    where, params = _build_member_search_where(query, include_inactive)
     rows = db.execute(
-        f"SELECT {', '.join(COLUMNS)} FROM Members {where} ORDER BY member_id LIMIT ?",
-        (*params, limit),
+        f"SELECT {', '.join(COLUMNS)} FROM Members {where} ORDER BY member_id LIMIT ? OFFSET ?",
+        (*params, limit, offset),
     ).fetchall()
     return [dict(row) for row in rows]
 

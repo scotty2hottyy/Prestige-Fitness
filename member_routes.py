@@ -1,7 +1,6 @@
-"""Staff-only-by-workflow member demo forms (Issue #22).
+"""Staff member management forms (Issue #22).
 
-No simulated identity selector exists yet, so these local demonstration routes
-are NOT authentication or permission enforcement. Do not expose publicly.
+Protected by authentication and role-based access control.
 """
 from contextlib import closing
 import hmac

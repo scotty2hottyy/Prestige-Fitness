@@ -33,6 +33,12 @@
   </form>
 
   {% if members %}
+    <div class="panel-top" style="margin-top: 1rem; margin-bottom: 0.5rem;">
+      <h3>Matching Members</h3>
+      {% if pagination %}
+      <p>{{ pagination.total_records }} matching member{{ 's' if pagination.total_records != 1 else '' }} · Page {{ pagination.page }} of {{ pagination.total_pages }}</p>
+      {% endif %}
+    </div>
     <div class="table-scroll">
       <table>
         <thead>
@@ -52,7 +58,7 @@
               <td>{{ person.email }}</td>
               <td>{{ person.profile_status }}</td>
               <td>
-                <a href="{{ url_for('attendance', member_id=person.member_id, q=query) }}">
+                <a href="{{ url_for('attendance', member_id=person.member_id, q=query, page=pagination.page if pagination else 1) }}">
                   View attendance
                 </a>
               </td>
@@ -61,6 +67,41 @@
         </tbody>
       </table>
     </div>
+
+    {% if pagination and pagination.total_pages > 1 %}
+    <nav class="pagination-container" aria-label="Attendance member search pagination">
+      <div class="pagination-info">
+        Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total_records }} total records)
+      </div>
+      <div class="pagination-nav">
+        {% if pagination.has_prev %}
+          <a class="pagination-link pagination-prev" href="{{ page_url(pagination.prev_page) }}" aria-label="Previous page">Previous</a>
+        {% else %}
+          <span class="pagination-link disabled pagination-prev" aria-disabled="true">Previous</span>
+        {% endif %}
+
+        {% for p in pagination.page_numbers %}
+          {% if p == pagination.page %}
+            <span class="pagination-link current" aria-current="page">{{ p }}</span>
+          {% else %}
+            <a class="pagination-link" href="{{ page_url(p) }}" aria-label="Page {{ p }}">{{ p }}</a>
+          {% endif %}
+        {% endfor %}
+
+        {% if pagination.has_next %}
+          <a class="pagination-link pagination-next" href="{{ page_url(pagination.next_page) }}" aria-label="Next page">Next</a>
+        {% else %}
+          <span class="pagination-link disabled pagination-next" aria-disabled="true">Next</span>
+        {% endif %}
+      </div>
+    </nav>
+    {% elif pagination and pagination.total_records > 0 %}
+    <div class="pagination-container">
+      <div class="pagination-info">
+        Page 1 of 1 ({{ pagination.total_records }} total records)
+      </div>
+    </div>
+    {% endif %}
   {% elif query %}
     <p class="empty">No matching members found.</p>
   {% endif %}
@@ -177,7 +218,6 @@
 {% endif %}
 
 <p class="hint">
-  Local demonstration only. Staff selection is not authentication or authorization.
   All attendance times are recorded in UTC.
 </p>
 
