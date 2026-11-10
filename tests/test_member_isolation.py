@@ -109,6 +109,7 @@ class MemberIsolationTests(unittest.TestCase):
             password="PasswordAlice2026!",
             role=ROLE_USER,
             member_id=self.member_a_id,
+            must_change_password=0,
         )
         self.user_b = create_user_account(
             self.db,
@@ -117,6 +118,7 @@ class MemberIsolationTests(unittest.TestCase):
             password="PasswordBob2026!",
             role=ROLE_USER,
             member_id=self.member_b_id,
+            must_change_password=0,
         )
 
         self.app = create_app(database_path=self.db_path)

@@ -92,6 +92,8 @@ def get_navigation_for_user(user: dict | None):
     """Return navigation links appropriate for the active user's role."""
     if not user:
         return (("/login", "Sign In"),)
+    if user.get("must_change_password"):
+        return (("/change-password", "Change Password"),)
     role = user.get("role")
     if role == ROLE_ADMIN:
         return ADMIN_NAV
@@ -144,6 +146,16 @@ def create_app(database_path=None):
             "current_user": user,
             "get_nav": lambda: get_navigation_for_user(user),
         }
+
+    @application.before_request
+    def enforce_must_change_password():
+        if application.config.get("LOGIN_DISABLED"):
+            return
+        user = get_current_user()
+        if user and user.get("must_change_password"):
+            allowed_endpoints = {"auth.change_password", "auth.logout", "static"}
+            if request.endpoint not in allowed_endpoints and not request.path.startswith("/static/"):
+                return redirect(url_for("auth.change_password"))
 
     @application.before_request
     def validate_csrf():

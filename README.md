@@ -125,6 +125,31 @@ Re-running `scripts/create_demo_users.py` on an already-seeded database will **n
 
 *Note: Real passwords or private keys must never be committed to git. Plaintext passwords are never stored in the database; all credentials use Werkzeug `scrypt` hashing.*
 
+### Temporary Passwords & Mandatory First-Login Password Changes
+
+The application supports administrative temporary password provisioning and mandatory first-login password changes across all three account roles (Admin, Staff, and User):
+
+1. **New Account Provisioning with Temporary Password:**
+   - Administrators provisioning accounts at `/admin/users/new` can set an initial password and check **"Require password change on first login"** (enabled by default).
+   - This sets `must_change_password = 1` in the database.
+2. **Immediate First-Login Redirection & Feature Lockdown:**
+   - When a user signs in with a temporary password, authentication succeeds, sets `session['must_change_password'] = True`, and immediately redirects the user to `/change-password`.
+   - **Strict server-side feature lockdown:** An application-wide `before_request` hook intercepts all requests from users flagged with `must_change_password`. Access to any other application feature (`/`, `/members`, `/subscriptions`, `/billing`, `/attendance`, `/portal`, etc.) or state-changing submission is blocked and redirected to `/change-password`.
+   - Only `/change-password`, `/logout`, and static assets remain accessible during lockdown.
+   - The navigation sidebar is locked, showing only the "Change Password" destination and a logout button.
+3. **Password Change & Difference Validation:**
+   - The user must provide their current temporary password, a new permanent password, and confirmation.
+   - **Requirement:** The new password must differ from the temporary password (`ValidationError` raised if identical).
+   - Minimum length of 8 characters is enforced.
+   - Upon successful change, `must_change_password` is set to `0` in the database and cleared in the active session, restoring full role-specific application access without requiring re-login.
+4. **Administrative Temporary Password Resets:**
+   - Administrators can reset any existing user's password to a temporary password via `/admin/users/<user_id>/reset-password`.
+   - Resetting sets `must_change_password = 1` in the database, forcing the user to complete another password change upon their next sign-in.
+   - Account status badges in `/admin/users` distinguish accounts with **Temporary** vs **Permanent** passwords.
+5. **Non-Destructive Database Migration:**
+   - Migration `database/migrations/002_temporary_passwords.sql` adds the `must_change_password` column with `DEFAULT 0` and `CHECK(must_change_password IN (0, 1))`.
+   - All existing accounts, passwords, roles, and gym records are preserved without disruption.
+
 ### Security & HTTPS Deployment (Cloudflare Tunnel)
 
 1. **Persistent Secret Key:** Set `PRESTIGE_SECRET_KEY` or `SECRET_KEY` in your environment (e.g. systemd service file or `.env`). If unset in local development, a secure keyfile (`.secret_key`, ignored by git) is automatically generated and retained across restarts.

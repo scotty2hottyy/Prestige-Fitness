@@ -28,9 +28,11 @@ from services.auth import (
     ROLE_USER,
     VALID_ROLES,
     AuthError,
+    ValidationError,
     create_user_account,
     get_user_by_id,
     list_users,
+    reset_user_temporary_password,
     set_user_active_status,
 )
 
@@ -104,6 +106,7 @@ def user_new():
             role = request.form.get("role", "").strip()
             staff_id_raw = request.form.get("staff_id", "").strip()
             member_id_raw = request.form.get("member_id", "").strip()
+            must_change_password = 1 if request.form.get("must_change_password") == "1" else 0
 
             staff_id = int(staff_id_raw) if staff_id_raw else None
             member_id = int(member_id_raw) if member_id_raw else None
@@ -117,6 +120,7 @@ def user_new():
                     role=role,
                     staff_id=staff_id,
                     member_id=member_id,
+                    must_change_password=must_change_password,
                 )
                 return redirect(
                     url_for(
@@ -131,13 +135,14 @@ def user_new():
                 current_app.logger.exception("Failed to create user account")
                 error = "Database write error. Check constraints and try again."
 
+    form_values = dict(request.form) if request.method == "POST" else {"must_change_password": "1"}
     return render_template(
         "admin/user_form.html",
         nav=ADMIN_NAV,
         staff_list=[dict(s) for s in staff_list],
         member_list=[dict(m) for m in member_list],
         error=error,
-        values=request.form if request.method == "POST" else {},
+        values=form_values,
     )
 
 
@@ -171,6 +176,42 @@ def user_toggle_status(user_id: int):
             notice=f"User '{user['username']}' has been {action_label}.",
         ),
         code=303,
+    )
+
+
+@admin_bp.route("/users/<int:user_id>/reset-password", methods=["GET", "POST"])
+@login_required
+@role_required(ROLE_ADMIN)
+def user_reset_password(user_id: int):
+    """Reset a user's password to a temporary password, forcing password change on next login."""
+    with closing(_get_admin_db()) as db:
+        user = get_user_by_id(db, user_id)
+        if not user:
+            abort(404, description="User not found.")
+
+        error = None
+        if request.method == "POST":
+            temporary_password = request.form.get("temporary_password", "")
+            try:
+                reset_user_temporary_password(db, user_id, temporary_password)
+                return redirect(
+                    url_for(
+                        "admin.user_list",
+                        notice=f"Temporary password set for user '{user['username']}'. Password change will be required on next login.",
+                    ),
+                    code=303,
+                )
+            except (ValidationError, AuthError) as exc:
+                error = str(exc)
+            except (sqlite3.Error, OSError) as exc:
+                current_app.logger.exception("Failed to reset temporary password")
+                error = "Database write error. Could not reset password."
+
+    return render_template(
+        "admin/user_reset_password.html",
+        nav=ADMIN_NAV,
+        target_user=user,
+        error=error,
     )
 
 

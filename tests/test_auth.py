@@ -120,6 +120,7 @@ class AuthFlaskTests(unittest.TestCase):
             password="AdminPassword2026!",
             role="admin",
             staff_id=1,
+            must_change_password=0,
         )
 
         self.app = create_app(database_path=self.db_path)
