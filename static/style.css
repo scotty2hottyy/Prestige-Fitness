@@ -76,10 +76,11 @@ button.danger:hover { background: #71262b; }
 .role-user { background: #10b981; color: #fff; }
 
 .status-badge { display: inline-block; padding: .2rem .55rem; border-radius: .35rem; font-size: .75rem; font-weight: 600; }
-.status-active { background: #dcfce7; color: #166534; }
-.status-pending { background: #fef3c7; color: #92400e; }
+.status-active, .status-paid { background: #dcfce7; color: #166534; }
+.status-pending, .status-partial { background: #fef3c7; color: #92400e; }
 .status-suspended, .status-overdue { background: #fee2e2; color: #991b1b; }
-.status-canceled, .status-expired { background: #f1f5f9; color: #475569; }
+.status-unpaid { background: #e0f2fe; color: #0369a1; }
+.status-canceled, .status-expired, .status-voided { background: #f1f5f9; color: #475569; }
 
 .sidebar-auth-actions { padding-top: 1rem; border-top: 1px solid #233e66; }
 .logout-btn { width: 100%; background: #223f66; color: #dbe7f4; border: 1px solid #365682; border-radius: .45rem; padding: .65rem; font-size: .85rem; font-weight: 600; cursor: pointer; transition: background 0.15s; }

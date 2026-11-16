@@ -1,0 +1,252 @@
+{% extends "base.html" %}
+
+{% block title %}Invoice #{{ invoice.invoice_id }} · Prestige Fitness{% endblock %}
+{% block heading %}Invoice #{{ invoice.invoice_id }}{% endblock %}
+{% block subtitle %}
+  Subscription #{{ invoice.subscription_id }} ·
+  <span class="status-badge status-{{ invoice.display_status }}">{{ invoice.display_status|upper }}</span>
+{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('billing') }}">← Back to billing directory</a></p>
+
+{% if notice %}
+  <div class="notice" role="status">{{ notice }}</div>
+{% endif %}
+
+{% if error %}
+  <div class="error" role="alert">{{ error }}</div>
+{% endif %}
+
+<!-- Invoice Overview Panel -->
+<section class="panel" aria-label="Invoice overview">
+  <div class="panel-top">
+    <h2>Invoice Summary</h2>
+    <p>
+      Status: <span class="status-badge status-{{ invoice.display_status }}">{{ invoice.display_status|upper }}</span>
+    </p>
+  </div>
+
+  <dl class="profile-details">
+    <div>
+      <dt>Invoice ID</dt>
+      <dd>#{{ invoice.invoice_id }}</dd>
+    </div>
+
+    <div>
+      <dt>Associated Subscription</dt>
+      <dd>
+        <a href="{{ url_for('subscription_detail', subscription_id=invoice.subscription_id) }}">
+          Subscription #{{ invoice.subscription_id }} ({{ invoice.plan_name }})
+        </a>
+      </dd>
+    </div>
+
+    <div>
+      <dt>Primary Account Holder</dt>
+      <dd>
+        <a href="{{ url_for('member_detail', member_id=invoice.primary_member_id) }}">
+          {{ invoice.primary_first_name }} {{ invoice.primary_last_name }}
+        </a>
+        (Member #{{ invoice.primary_member_id }})
+      </dd>
+    </div>
+
+    <div>
+      <dt>Primary Member Email</dt>
+      <dd>{{ invoice.primary_email }}</dd>
+    </div>
+
+    <div>
+      <dt>Billing Period</dt>
+      <dd><strong>{{ invoice.billing_period_start }}</strong> to <strong>{{ invoice.billing_period_end }}</strong></dd>
+    </div>
+
+    <div>
+      <dt>Billing Frequency</dt>
+      <dd>{{ invoice.billing_frequency|title }}</dd>
+    </div>
+
+    <div>
+      <dt>Issued Date</dt>
+      <dd>{{ invoice.issued_date }}</dd>
+    </div>
+
+    <div>
+      <dt>Due Date</dt>
+      <dd>
+        <strong>{{ invoice.due_date }}</strong>
+        {% if invoice.display_status == "overdue" %}
+          <span style="color: #991b1b; font-weight: 700;">(Overdue)</span>
+        {% endif %}
+      </dd>
+    </div>
+
+    <div>
+      <dt>Total Amount</dt>
+      <dd><strong>${{ "%.2f"|format(invoice.total_cents / 100) }}</strong></dd>
+    </div>
+
+    <div>
+      <dt>Total Paid</dt>
+      <dd style="color: #166534;">
+        <strong>${{ "%.2f"|format(invoice.paid_cents / 100) }}</strong>
+      </dd>
+    </div>
+
+    <div>
+      <dt>Outstanding Balance</dt>
+      <dd style="color: {{ '#991b1b' if invoice.balance_cents > 0 else '#166534' }}; font-size: 1.05rem;">
+        <strong>${{ "%.2f"|format(invoice.balance_cents / 100) }}</strong>
+      </dd>
+    </div>
+
+    <div>
+      <dt>Voided Status</dt>
+      <dd>{{ "Yes (Voided)" if invoice.is_voided else "No (Active)" }}</dd>
+    </div>
+
+    <div>
+      <dt>Created Timestamp (UTC)</dt>
+      <dd>{{ invoice.created_at }}</dd>
+    </div>
+  </dl>
+</section>
+
+<!-- Payment History Panel -->
+<section class="panel" aria-label="Invoice payment attempts history">
+  <div class="panel-top">
+    <h2>Payment History</h2>
+    <p>{{ payments|length }} payment attempt{{ 's' if payments|length != 1 else '' }} recorded</p>
+  </div>
+
+  {% if payments %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Payment #</th>
+          <th scope="col">Date (UTC)</th>
+          <th scope="col">Amount</th>
+          <th scope="col">Method</th>
+          <th scope="col">Transaction Ref</th>
+          <th scope="col">Recorded By Staff</th>
+          <th scope="col">Result</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in payments %}
+        <tr>
+          <td>#{{ p.payment_id }}</td>
+          <td>{{ p.payment_at }}</td>
+          <td>${{ "%.2f"|format(p.amount_cents / 100) }}</td>
+          <td>{{ p.payment_method|title }}</td>
+          <td><code>{{ p.transaction_reference or "—" }}</code></td>
+          <td>{{ p.staff_first_name }} {{ p.staff_last_name }} ({{ p.staff_role }})</td>
+          <td>
+            <span class="status-badge status-{{ 'active' if p.payment_result == 'success' else 'suspended' }}">
+              {{ p.payment_result|upper }}
+            </span>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="empty">No payment attempts have been recorded for this invoice yet.</p>
+  {% endif %}
+</section>
+
+<!-- Record Simulated Payment Panel -->
+<section class="panel" aria-label="Record simulated payment form">
+  <div class="panel-top">
+    <h2>Record Simulated Payment</h2>
+    <p>Remaining balance: <strong>${{ "%.2f"|format(invoice.balance_cents / 100) }}</strong></p>
+  </div>
+
+  {% if invoice.is_voided %}
+    <div class="notice" role="status">This invoice is voided. Payments cannot be accepted against voided invoices.</div>
+  {% elif invoice.balance_cents == 0 %}
+    <div class="notice" role="status" style="border-left-color: #166534;">
+      <strong>Invoice is fully paid.</strong> No further payment is required.
+    </div>
+  {% else %}
+    <form method="post" action="{{ url_for('invoice_record_payment', invoice_id=invoice.invoice_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="member-form-grid">
+        <div class="form-field">
+          <label for="payment_amount">Payment Amount ($) *</label>
+          <input
+            id="payment_amount"
+            type="number"
+            step="0.01"
+            min="0.01"
+            max="{{ '%.2f'|format(invoice.balance_cents / 100) }}"
+            name="amount"
+            value="{{ '%.2f'|format(invoice.balance_cents / 100) }}"
+            required
+          >
+          <span class="hint">
+            Max ${{ '%.2f'|format(invoice.balance_cents / 100) }}. Enter a smaller amount to record a partial payment.
+          </span>
+        </div>
+
+        <div class="form-field">
+          <label for="payment_method">Payment Method *</label>
+          <select id="payment_method" name="payment_method" class="form-select" required>
+            <option value="card" selected>Card (Simulated)</option>
+            <option value="cash">Cash</option>
+            <option value="bank_transfer">Bank Transfer</option>
+          </select>
+          <span class="hint">Simulated tender method. Card credentials are never collected.</span>
+        </div>
+
+        <div class="form-field">
+          <label for="recorded_by_staff_id">Recorded By Staff *</label>
+          <select id="recorded_by_staff_id" name="recorded_by_staff_id" class="form-select" required>
+            <option value="">Select staff member</option>
+            {% for s in staff_members %}
+              <option value="{{ s.staff_id }}" {% if current_staff_id and current_staff_id|string == s.staff_id|string %}selected{% endif %}>
+                {{ s.first_name }} {{ s.last_name }} ({{ s.role }})
+              </option>
+            {% endfor %}
+          </select>
+          <span class="hint">Employee recording the simulated payment transaction.</span>
+        </div>
+
+        <div class="form-field">
+          <label for="payment_result">Payment Result *</label>
+          <select id="payment_result" name="payment_result" class="form-select" required>
+            <option value="success" selected>Success</option>
+            <option value="failure">Failure (Simulated Failed Attempt)</option>
+          </select>
+          <span class="hint">Failed attempts are recorded in history without reducing debt.</span>
+        </div>
+
+        <div class="form-field">
+          <label for="payment_at">Payment Timestamp (UTC)</label>
+          <input id="payment_at" type="text" name="payment_at" value="{{ now_utc }}">
+          <span class="hint">UTC timestamp format: YYYY-MM-DDTHH:MM:SSZ</span>
+        </div>
+
+        <div class="form-field">
+          <label for="transaction_reference">Transaction Reference (Optional)</label>
+          <input id="transaction_reference" type="text" name="transaction_reference" placeholder="e.g. SIM-CARD-{{ invoice.invoice_id }}-01">
+          <span class="hint">Optional simulated external reference (1–128 characters).</span>
+        </div>
+      </div>
+
+      <div class="form-actions" style="margin-top: 1.5rem;">
+        <button type="submit">Record Payment</button>
+      </div>
+
+      <p class="hint" style="margin-top: 1rem;">
+        Security note: All payment entries are simulated for internal staff recordkeeping.
+        Credit card numbers, expiration dates, and CVVs are strictly forbidden and never collected.
+      </p>
+    </form>
+  {% endif %}
+</section>
+{% endblock %}

@@ -220,6 +220,54 @@ PYTHONPATH=. .venv/bin/pytest tests/test_subscription_interface.py -v
 - Plan selection and enrollment interface: `docs/screenshots/subscription_creation_form.png`
 - Family limit enforcement with capacity error and attribution display: `docs/screenshots/subscription_family_limit_enforcement.png`
 
+## Billing and payment management interface (Issue #24)
+
+Staff and administrators can manage billing invoices, balances, and simulated payment transactions via `/billing`:
+
+- **Billing Directory (`/billing`):**
+  - Displays recent invoices with subscription ID, due date, total cents, paid cents, outstanding balance cents, derived status badge, and "Manage" action link.
+  - Clear derived payment statuses: `UNPAID` (zero paid, before due date), `PARTIAL` (partially paid, before due date), `PAID` (fully settled, zero balance), `OVERDUE` (unsettled balance past due date), and `VOIDED` (canceled/voided invoice).
+  - Action buttons: "Create simulated invoice" and "Record simulated payment".
+  - Maintains 50 records per page database-level pagination with query count and page navigation controls.
+- **Create Simulated Invoice (`/billing/invoices/new`):**
+  - Allows staff to generate billing period invoices for active or pending subscriptions.
+  - Automatically snapshots the agreed subscription price in integer cents.
+  - Form validation enforces calendar billing period conventions (monthly/annual spanning complete period, 1st–28th start dates), issued date, and due date validation (`due_date >= issued_date`, `issued_date <= period_end`).
+  - Enforces duplicate prevention and period non-overlap rules (`Billing period overlaps an existing invoice`).
+  - Preselects subscription when navigating from subscription detail shortcut link.
+- **Invoice Overview & Payment History (`/billing/invoices/<invoice_id>`):**
+  - Displays full invoice breakdown: invoice ID, associated subscription (with link), primary member name and email (with profile link), billing period, frequency, issued date, due date, total amount, total paid, and outstanding balance.
+  - **Payment History Table:** Chronological record of all payment attempts for the invoice, displaying payment ID, UTC timestamp, formatted amount, tender method, transaction reference, recording staff name and role, and result badge (`SUCCESS` / `FAILURE`).
+  - **Embedded Payment Form:** Allows staff to quickly enter full or partial simulated payments directly on the invoice view while remaining balance is positive. Fully paid invoices display a completion notice.
+- **Record Simulated Payment (`/billing/payments/new` and `/billing/invoices/<invoice_id>/pay`):**
+  - Supports simulated payment recording with invoice selection (filtered to open invoices with balance > 0), payment amount in dollars/cents, tender method (`card`, `cash`, `bank_transfer`), payment date/timestamp, recording staff attribution, and payment result (`success` or `failure`).
+  - **Partial Payments:** Supports partial amounts; recalculates remaining balance and updates invoice status to `PARTIAL`.
+  - **Full Settlement:** Payments meeting the remaining balance reduce outstanding balance to `$0.00` and advance status to `PAID`. Overpayments exceeding balance are strictly rejected with HTTP 400.
+  - **Failed Payment Handling:** Failed payment attempts are permanently recorded in the audit trail for staff visibility, but never alter outstanding debt or advance status.
+  - **Commission Trigger:** The first successful payment on a subscription automatically transitions its pending signup commission to `earned` for the attributing signup employee.
+- **Strict Security & Compliance:**
+  - Prestige Fitness is strictly simulated and never collects or stores sensitive payment credentials.
+  - Endpoints reject credit card numbers, CVVs, expiration dates, PANs, and security codes with HTTP 400.
+- **Role-Based Access Control & Security:**
+  - Restricted to Staff and Administrator roles via `@login_required` and `@role_required("admin", "staff")`.
+  - Member portal users (`user` role) are forbidden (403) from accessing staff billing interfaces.
+  - Unauthenticated visitors are redirected (302) to `/login`.
+  - All form submissions enforce session anti-CSRF validation.
+- **Subscription Management Integration:**
+  - Recent invoices table on `/subscriptions/<subscription_id>` links directly to invoice detail and features a shortcut to create an invoice for that subscription.
+
+Run focused tests:
+
+```bash
+PYTHONPATH=. .venv/bin/pytest tests/test_billing_interface.py -v
+```
+
+**Verification Evidence & Screenshots:**
+- Invoice summary, partial payment, balance, payment history, and payment recording form: `docs/screenshots/billing_invoice_detail_and_payments.png`
+- Simulated invoice creation form with subscription selection: `docs/screenshots/billing_invoice_creation.png`
+- Billing directory with status badges and quick actions: `docs/screenshots/billing_directory.png`
+
+
 
 ## Database-Level Pagination
 

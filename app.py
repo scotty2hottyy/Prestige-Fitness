@@ -21,6 +21,7 @@ from services.pagination import PER_PAGE, paginate, parse_page_number
 from member_routes import register_member_routes
 from attendance_routes import register_attendance_routes
 from subscription_routes import register_subscription_routes
+from billing_routes import register_billing_routes
 from auth_routes import (
     auth_bp,
     get_current_user,
@@ -180,6 +181,7 @@ def create_app(database_path=None):
             legacy_member = session.get("_member_csrf")
             legacy_attendance = session.get("_attendance_csrf")
             legacy_subscription = session.get("_subscription_csrf")
+            legacy_billing = session.get("_billing_csrf")
 
             supplied = (
                 request.form.get("csrf_token")
@@ -196,6 +198,8 @@ def create_app(database_path=None):
                 elif legacy_attendance and hmac.compare_digest(legacy_attendance, supplied):
                     is_valid = True
                 elif legacy_subscription and hmac.compare_digest(legacy_subscription, supplied):
+                    is_valid = True
+                elif legacy_billing and hmac.compare_digest(legacy_billing, supplied):
                     is_valid = True
 
             if not is_valid:
@@ -322,18 +326,25 @@ def create_app(database_path=None):
                             "Total (cents)",
                             "Paid (cents)",
                             "Balance (cents)",
+                            "Status",
                         ]
                         data["rows"] = [
                             list(row)
                             for row in db.execute(
-                                "SELECT i.invoice_id, i.subscription_id, i.due_date,"
+                                "SELECT i.invoice_id, i.subscription_id, i.due_date, "
                                 "i.total_cents, "
                                 "COALESCE(SUM(CASE WHEN p.payment_result='success' "
                                 "THEN p.amount_cents ELSE 0 END),0), "
                                 "CASE WHEN i.is_voided=1 THEN 0 ELSE "
                                 "i.total_cents-COALESCE(SUM(CASE "
                                 "WHEN p.payment_result='success' "
-                                "THEN p.amount_cents ELSE 0 END),0) END "
+                                "THEN p.amount_cents ELSE 0 END),0) END, "
+                                "CASE "
+                                "WHEN i.is_voided=1 THEN 'voided' "
+                                "WHEN (i.total_cents-COALESCE(SUM(CASE WHEN p.payment_result='success' THEN p.amount_cents ELSE 0 END),0))=0 THEN 'paid' "
+                                "WHEN date('now') > i.due_date THEN 'overdue' "
+                                "WHEN COALESCE(SUM(CASE WHEN p.payment_result='success' THEN p.amount_cents ELSE 0 END),0)>0 THEN 'partial' "
+                                "ELSE 'unpaid' END "
                                 "FROM Invoices i LEFT JOIN Payments p "
                                 "ON p.invoice_id=i.invoice_id "
                                 "GROUP BY i.invoice_id "
@@ -424,10 +435,11 @@ def create_app(database_path=None):
     application.register_blueprint(admin_bp)
     application.register_blueprint(portal_bp)
 
-    # Attach member, attendance, and subscription forms
+    # Attach member, attendance, subscription, and billing forms
     register_member_routes(application)
     register_attendance_routes(application)
     register_subscription_routes(application)
+    register_billing_routes(application)
 
     return application
 

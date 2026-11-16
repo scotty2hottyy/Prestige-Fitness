@@ -329,12 +329,17 @@
 </section>
 
 <!-- Billing & Invoices Quick Summary -->
-{% if invoices %}
 <section class="panel" aria-label="Recent invoices for subscription">
   <div class="panel-top">
     <h2>Recent Invoices</h2>
-    <p><a href="{{ url_for('billing') }}">View all billing records</a></p>
+    <p>
+      {% if sub.subscription_status not in ('canceled', 'expired') %}
+        <a class="action-link btn-sm" href="{{ url_for('invoice_new', subscription_id=sub.subscription_id) }}">Create invoice for subscription</a> · 
+      {% endif %}
+      <a href="{{ url_for('billing') }}">View all billing records</a>
+    </p>
   </div>
+  {% if invoices %}
   <div class="table-scroll">
     <table>
       <thead>
@@ -346,25 +351,29 @@
           <th>Due Date</th>
           <th>Total</th>
           <th>Voided</th>
+          <th>Action</th>
         </tr>
       </thead>
       <tbody>
         {% for inv in invoices %}
           <tr>
-            <td>#{{ inv.invoice_id }}</td>
+            <td><a href="{{ url_for('invoice_detail', invoice_id=inv.invoice_id) }}">#{{ inv.invoice_id }}</a></td>
             <td>{{ inv.billing_period_start }}</td>
             <td>{{ inv.billing_period_end }}</td>
             <td>{{ inv.issued_date }}</td>
             <td>{{ inv.due_date }}</td>
             <td>${{ "%.2f"|format(inv.total_cents / 100) }}</td>
             <td>{{ "Yes" if inv.is_voided else "No" }}</td>
+            <td><a class="action-link btn-sm" href="{{ url_for('invoice_detail', invoice_id=inv.invoice_id) }}">Manage</a></td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
+  {% else %}
+    <p class="empty">No invoices generated yet for this subscription.</p>
+  {% endif %}
 </section>
-{% endif %}
 
 <p class="hint">
   Subscriptions and household rosters are maintained by authorized staff and administrators.
