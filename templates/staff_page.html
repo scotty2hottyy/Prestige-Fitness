@@ -19,7 +19,10 @@
     <p id="search-help" class="hint">Search member profiles by name, email, or member ID.</p>
   </form>
   {% elif page == "subscriptions" %}
-  <p><a class="action-link" href="{{ url_for('subscription_new') }}">Create new subscription</a></p>
+  <div class="form-actions" style="margin-bottom: 1.25rem;">
+    <a class="action-link" href="{{ url_for('subscription_new') }}">Create new subscription</a>
+    <a class="action-link" style="background: #27476d;" href="{{ url_for('request_list') }}">Membership change requests</a>
+  </div>
   {% elif page == "billing" %}
   <div class="form-actions" style="margin-bottom: 1.25rem;">
     <a class="action-link" href="{{ url_for('invoice_new') }}">Create simulated invoice</a>

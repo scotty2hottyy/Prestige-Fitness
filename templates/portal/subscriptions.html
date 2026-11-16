@@ -5,12 +5,20 @@
 {% block subtitle %}Active membership plans and household roster{% endblock %}
 
 {% block content %}
+{% if notice %}<div class="notice" role="status">{{ notice }}</div>{% endif %}
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
 {% if subscriptions %}
   {% for sub in subscriptions %}
   <section class="panel" aria-label="Subscription #{{ sub.subscription_id }}">
     <div class="panel-top">
       <h2>{{ sub.plan_name }} ({{ sub.plan_category|title }})</h2>
-      <p><span class="status-badge status-{{ sub.subscription_status }}">{{ sub.subscription_status|title }}</span></p>
+      <p>
+        <span class="status-badge status-{{ sub.subscription_status }}">{{ sub.subscription_status|title }}</span>
+        {% if sub.has_pending_request %}
+          <span class="status-badge status-pending" style="margin-left: 0.5rem;">CHANGE REQUEST PENDING</span>
+        {% endif %}
+      </p>
     </div>
 
     <dl class="profile-details">
@@ -23,6 +31,58 @@
       <div><dt>Next Billing Date</dt><dd>{{ sub.next_billing_date or "—" }}</dd></div>
       <div><dt>Auto-Renew</dt><dd>{{ "Enabled" if sub.auto_renew else "Disabled" }}</dd></div>
     </dl>
+
+    {% if sub.is_primary and sub.subscription_status not in ('canceled', 'expired') %}
+      <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #e6eaf1;">
+        {% if not sub.has_pending_request %}
+          <a class="action-link btn-sm" href="{{ url_for('portal.subscription_request', subscription_id=sub.subscription_id) }}">
+            Request plan change or cancellation
+          </a>
+        {% else %}
+          <span class="hint" style="font-weight: 600; color: #d97706;">
+            A membership change request is currently pending manager review.
+          </span>
+        {% endif %}
+      </div>
+    {% endif %}
+
+    {% if sub.requests %}
+    <h3 style="margin-top: 1.5rem; font-size: 1.05rem;">Membership Change Requests</h3>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Request #</th>
+            <th>Type</th>
+            <th>Target Plan</th>
+            <th>Submitted</th>
+            <th>Reason</th>
+            <th>Status</th>
+            <th>Decision Date</th>
+            <th>Effective Date</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for req in sub.requests %}
+          <tr>
+            <td>#{{ req.request_id }}</td>
+            <td><strong>{{ req.request_type|title }}</strong></td>
+            <td>{{ req.requested_plan_name or "—" }}</td>
+            <td>{{ req.submitted_at[:10] }}</td>
+            <td>{{ req.reason or "—" }}</td>
+            <td>
+              <span class="status-badge status-{{ 'active' if req.request_status == 'approved' else ('overdue' if req.request_status == 'rejected' else 'pending') }}">
+                {{ req.request_status|upper }}
+              </span>
+            </td>
+            <td>{{ req.reviewed_at[:10] if req.reviewed_at else "Pending" }}</td>
+            <td>{{ req.effective_date or "—" }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    {% endif %}
 
     {% if sub.roster %}
     <h3 style="margin-top: 1.5rem; font-size: 1.05rem;">Household Roster</h3>

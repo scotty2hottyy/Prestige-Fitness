@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+
+{% block title %}Administrative Reports · Prestige Fitness{% endblock %}
+{% block heading %}Administrative Reports{% endblock %}
+{% block subtitle %}Operational analytics, plan revenue, employee commissions, and member attendance{% endblock %}
+
+{% block content %}
+<!-- As-of date filter and Tab navigation bar -->
+<div class="panel" style="margin-bottom: 1.5rem; padding: 1rem 1.25rem;">
+  <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem;">
+    <div class="form-actions" style="margin: 0;">
+      <a class="action-link {% if tab != 'overview' %}btn-sm{% endif %}" style="{% if tab != 'overview' %}background: #475569;{% endif %}" href="{{ url_for('reports', tab='overview', as_of=as_of_date) }}">All Reports</a>
+      <a class="action-link {% if tab != 'plans' %}btn-sm{% endif %}" style="{% if tab != 'plans' %}background: #475569;{% endif %}" href="{{ url_for('reports', tab='plans', as_of=as_of_date) }}">Plans & Subscriptions</a>
+      <a class="action-link {% if tab != 'financials' %}btn-sm{% endif %}" style="{% if tab != 'financials' %}background: #475569;{% endif %}" href="{{ url_for('reports', tab='financials', as_of=as_of_date) }}">Revenue & Invoices</a>
+      <a class="action-link {% if tab != 'commissions' %}btn-sm{% endif %}" style="{% if tab != 'commissions' %}background: #475569;{% endif %}" href="{{ url_for('reports', tab='commissions', as_of=as_of_date) }}">Commissions</a>
+      <a class="action-link {% if tab != 'attendance' %}btn-sm{% endif %}" style="{% if tab != 'attendance' %}background: #475569;{% endif %}" href="{{ url_for('reports', tab='attendance', as_of=as_of_date) }}">Attendance</a>
+    </div>
+
+    <form method="get" action="{{ url_for('reports') }}" style="display: flex; align-items: center; gap: 0.5rem; margin: 0;">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <label for="as_of_input" style="font-size: 0.85rem; font-weight: 600; color: #576a84;">As of date:</label>
+      <input id="as_of_input" type="date" name="as_of" value="{{ as_of_date }}" style="padding: 0.35rem 0.6rem; font-size: 0.85rem;">
+      <button type="submit" class="btn-sm">Apply</button>
+    </form>
+  </div>
+</div>
+
+<!-- Top KPI Summary Cards -->
+<div class="stats-grid">
+  <div class="stat-card">
+    <div class="stat-label">Active Subscriptions</div>
+    <div class="stat-value">{{ kpi.total_active_subs }}</div>
+    <div class="stat-subtext">{{ kpi.total_enrolled_members }} total members enrolled</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Total Revenue Collected</div>
+    <div class="stat-value" style="color: #166534;">${{ "%.2f"|format(kpi.total_revenue_cents / 100) }}</div>
+    <div class="stat-subtext">Across all successful payments</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Outstanding Balance</div>
+    <div class="stat-value" style="color: {{ '#991b1b' if kpi.total_outstanding_cents > 0 else '#166534' }};">
+      ${{ "%.2f"|format(kpi.total_outstanding_cents / 100) }}
+    </div>
+    <div class="stat-subtext">${{ "%.2f"|format(kpi.total_overdue_cents / 100) }} overdue past due date</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Employee Commissions</div>
+    <div class="stat-value">${{ "%.2f"|format(kpi.commissions.earned_amount / 100) }}</div>
+    <div class="stat-subtext">${{ "%.2f"|format(kpi.commissions.pending_amount / 100) }} pending first payment</div>
+  </div>
+
+  <div class="stat-card">
+    <div class="stat-label">Gym Attendance</div>
+    <div class="stat-value">{{ kpi.total_visits }}</div>
+    <div class="stat-subtext">{{ kpi.attendance.unique_members_attended }} unique members attended</div>
+  </div>
+</div>
+
+<!-- Section 1: Membership Plans & Active Subscriptions -->
+{% if tab in ('overview', 'plans') %}
+<section class="panel" aria-label="Membership plans and active subscriptions report">
+  <div class="panel-top">
+    <h2>1. Membership Plans & Active Subscriptions</h2>
+    <p>{{ kpi.total_active_subs }} active subscription{{ 's' if kpi.total_active_subs != 1 else '' }} as of {{ as_of_date }}</p>
+  </div>
+
+  <h3>Plan Performance Breakdown</h3>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Plan ID</th>
+          <th>Plan Name</th>
+          <th>Category</th>
+          <th>Capacity</th>
+          <th>Monthly Rate</th>
+          <th>Annual Rate</th>
+          <th>Active Subscriptions</th>
+          <th>Contracted Value</th>
+          <th>Available</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in plans_report %}
+        <tr>
+          <td>#{{ p.plan_id }}</td>
+          <td><strong>{{ p.plan_name }}</strong></td>
+          <td>{{ p.plan_category|title }}</td>
+          <td>{{ p.max_members }} member{{ 's' if p.max_members != 1 else '' }}</td>
+          <td>${{ "%.2f"|format(p.monthly_price_cents / 100) }}</td>
+          <td>${{ "%.2f"|format(p.annual_price_cents / 100) }}</td>
+          <td><strong>{{ p.active_subs_count }}</strong></td>
+          <td>${{ "%.2f"|format(p.contracted_cents / 100) }}</td>
+          <td>{{ "Yes" if p.is_available else "No" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top: 1.5rem;">Active Subscriptions (as of {{ as_of_date }})</h3>
+  {% if active_subscriptions %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Sub ID</th>
+          <th>Primary Account Holder</th>
+          <th>Plan</th>
+          <th>Frequency</th>
+          <th>Agreed Rate</th>
+          <th>Start Date</th>
+          <th>Paid Through</th>
+          <th>Next Billing</th>
+          <th>Auto-Renew</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in active_subscriptions %}
+        <tr>
+          <td>#{{ s.subscription_id }}</td>
+          <td>
+            <a href="{{ url_for('member_detail', member_id=s.primary_member_id) }}">{{ s.primary_holder }}</a>
+          </td>
+          <td>{{ s.plan_name }} ({{ s.plan_category|title }})</td>
+          <td>{{ s.billing_frequency|title }}</td>
+          <td>${{ "%.2f"|format(s.agreed_price_cents / 100) }}</td>
+          <td>{{ s.start_date }}</td>
+          <td>{{ s.paid_through_date or "Pending first payment" }}</td>
+          <td>{{ s.next_billing_date or "—" }}</td>
+          <td>{{ "Enabled" if s.auto_renew else "Disabled" }}</td>
+          <td>
+            <a class="action-link btn-sm" href="{{ url_for('subscription_detail', subscription_id=s.subscription_id) }}">Manage</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">No active subscriptions found as of {{ as_of_date }}.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Section 2: Revenue, Payments & Outstanding Balances -->
+{% if tab in ('overview', 'financials') %}
+<section class="panel" aria-label="Revenue, payments, and outstanding balances report">
+  <div class="panel-top">
+    <h2>2. Revenue, Payments & Outstanding Balances</h2>
+    <p>Total Revenue: <strong>${{ "%.2f"|format(kpi.total_revenue_cents / 100) }}</strong> · Outstanding Debt: <strong>${{ "%.2f"|format(kpi.total_outstanding_cents / 100) }}</strong></p>
+  </div>
+
+  <h3>Collected Revenue by Membership Plan</h3>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Plan ID</th>
+          <th>Plan Name</th>
+          <th>Category</th>
+          <th>Subscriptions</th>
+          <th>Invoices</th>
+          <th>Successful Payments</th>
+          <th>Collected Revenue</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in revenue_by_plan %}
+        <tr>
+          <td>#{{ r.plan_id }}</td>
+          <td><strong>{{ r.plan_name }}</strong></td>
+          <td>{{ r.plan_category|title }}</td>
+          <td>{{ r.subscription_count }}</td>
+          <td>{{ r.invoice_count }}</td>
+          <td>{{ r.successful_payments_count }}</td>
+          <td style="color: #166534;"><strong>${{ "%.2f"|format(r.revenue_cents / 100) }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top: 1.5rem;">Open & Overdue Invoices (Outstanding Balances)</h3>
+  {% if outstanding_invoices %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Invoice</th>
+          <th>Sub ID</th>
+          <th>Primary Member</th>
+          <th>Issued</th>
+          <th>Due Date</th>
+          <th>Total</th>
+          <th>Paid</th>
+          <th>Balance</th>
+          <th>Status</th>
+          <th>Grace Period</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in outstanding_invoices %}
+        <tr>
+          <td>#{{ inv.invoice_id }}</td>
+          <td>#{{ inv.subscription_id }}</td>
+          <td>{{ inv.primary_holder }}</td>
+          <td>{{ inv.issued_date }}</td>
+          <td>{{ inv.due_date }}</td>
+          <td>${{ "%.2f"|format(inv.total_cents / 100) }}</td>
+          <td style="color: #166534;">${{ "%.2f"|format(inv.paid_cents / 100) }}</td>
+          <td style="color: #991b1b; font-weight: 700;">${{ "%.2f"|format(inv.balance_cents / 100) }}</td>
+          <td>
+            <span class="status-badge status-{{ inv.invoice_status }}">{{ inv.invoice_status|upper }}</span>
+          </td>
+          <td>
+            {% if inv.past_grace_period %}
+              <span style="color: #991b1b; font-weight: 600;">Past 7-day grace</span>
+            {% else %}
+              <span style="color: #166534;">Within grace</span>
+            {% endif %}
+          </td>
+          <td>
+            <a class="action-link btn-sm" href="{{ url_for('invoice_detail', invoice_id=inv.invoice_id) }}">Manage</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">No outstanding invoice balances. All non-voided invoices are fully settled.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Section 3: Employee Signup Commissions -->
+{% if tab in ('overview', 'commissions') %}
+<section class="panel" aria-label="Employee signup commissions report">
+  <div class="panel-top">
+    <h2>3. Employee Signup Commissions & Payment Status</h2>
+    <p>Total Generated: <strong>${{ "%.2f"|format(kpi.commissions.total_amount / 100) }}</strong> · Earned: <strong>${{ "%.2f"|format(kpi.commissions.earned_amount / 100) }}</strong> · Paid: <strong>${{ "%.2f"|format(kpi.commissions.paid_amount / 100) }}</strong></p>
+  </div>
+
+  <h3>Staff Commission Performance</h3>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Staff ID</th>
+          <th>Employee Name</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Signups</th>
+          <th>Pending</th>
+          <th>Earned</th>
+          <th>Paid</th>
+          <th>Voided</th>
+          <th>Total Generated</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for st in commissions_by_staff %}
+        <tr>
+          <td>#{{ st.staff_id }}</td>
+          <td><strong>{{ st.staff_name }}</strong></td>
+          <td>{{ st.staff_role|title }}</td>
+          <td>{{ st.employment_status|title }}</td>
+          <td>{{ st.total_count }}</td>
+          <td>${{ "%.2f"|format(st.pending_cents / 100) }}</td>
+          <td style="color: #166534;">${{ "%.2f"|format(st.earned_cents / 100) }}</td>
+          <td>${{ "%.2f"|format(st.paid_cents / 100) }}</td>
+          <td>${{ "%.2f"|format(st.voided_cents / 100) }}</td>
+          <td><strong>${{ "%.2f"|format(st.total_amount_cents / 100) }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top: 1.5rem;">Recent Commission Records</h3>
+  {% if recent_commissions %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Comm ID</th>
+          <th>Sub ID</th>
+          <th>Attributed Staff</th>
+          <th>Enrolled Member</th>
+          <th>Plan</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th>Created Date</th>
+          <th>Earned Date</th>
+          <th>Paid Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for c in recent_commissions %}
+        <tr>
+          <td>#{{ c.commission_id }}</td>
+          <td>
+            <a href="{{ url_for('subscription_detail', subscription_id=c.subscription_id) }}">#{{ c.subscription_id }}</a>
+          </td>
+          <td>{{ c.staff_name }}</td>
+          <td>{{ c.member_name }}</td>
+          <td>{{ c.plan_name }}</td>
+          <td><strong>${{ "%.2f"|format(c.amount_cents / 100) }}</strong></td>
+          <td>
+            <span class="status-badge status-{{ 'active' if c.commission_status == 'earned' else c.commission_status }}">
+              {{ c.commission_status|upper }}
+            </span>
+          </td>
+          <td>{{ c.created_at[:10] }}</td>
+          <td>{{ c.earned_at[:10] if c.earned_at else "—" }}</td>
+          <td>{{ c.paid_at[:10] if c.paid_at else "—" }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">No commission records found.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+<!-- Section 4: Member Attendance Statistics -->
+{% if tab in ('overview', 'attendance') %}
+<section class="panel" aria-label="Member attendance and check-in statistics report">
+  <div class="panel-top">
+    <h2>4. Member Attendance & Check-In Statistics</h2>
+    <p>Total Visits: <strong>{{ kpi.total_visits }}</strong> · Unique Members: <strong>{{ kpi.attendance.unique_members_attended }}</strong> · Currently Inside: <strong>{{ kpi.attendance.currently_checked_in }}</strong></p>
+  </div>
+
+  <h3>Top Attending Members</h3>
+  {% if attendance_per_member %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Member ID</th>
+          <th>Member Name</th>
+          <th>Profile Status</th>
+          <th>Total Visits</th>
+          <th>First Visit Date</th>
+          <th>Last Visit Date</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for m in attendance_per_member %}
+        <tr>
+          <td>#{{ m.member_id }}</td>
+          <td><strong>{{ m.member_name }}</strong></td>
+          <td>
+            <span class="status-badge status-{{ m.profile_status }}">{{ m.profile_status|upper }}</span>
+          </td>
+          <td><strong>{{ m.visit_count }}</strong> visit{{ 's' if m.visit_count != 1 else '' }}</td>
+          <td>{{ m.first_visit_date or "—" }}</td>
+          <td>{{ m.last_visit_date or "—" }}</td>
+          <td>
+            <a class="action-link btn-sm" href="{{ url_for('attendance', member_id=m.member_id) }}">View Visits</a>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">No attendance records found.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

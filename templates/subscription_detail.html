@@ -328,6 +328,69 @@
   {% endif %}
 </section>
 
+<!-- Scheduled Plan Change Alert (if scheduled) -->
+{% if pending_plan and sub.pending_plan_effective_date %}
+<div class="notice" role="status" style="border-left-color: #2563eb; margin-bottom: 1.5rem;">
+  <strong>Scheduled Plan Change:</strong> This subscription has an approved plan change to
+  <strong>{{ pending_plan.plan_name }}</strong> scheduled for <strong>{{ sub.pending_plan_effective_date }}</strong>.
+  Agreed rates and first-period invoice will update automatically when applied on that date.
+</div>
+{% endif %}
+
+<!-- Membership Change Requests Panel -->
+<section class="panel" aria-label="Membership change requests for subscription">
+  <div class="panel-top">
+    <h2>Membership Change Requests</h2>
+    <p><a href="{{ url_for('request_list') }}">View all requests</a></p>
+  </div>
+  {% if membership_requests %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Request #</th>
+          <th>Type</th>
+          <th>Target Plan</th>
+          <th>Submitted</th>
+          <th>Reason</th>
+          <th>Status</th>
+          <th>Reviewer</th>
+          <th>Review Date</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for req in membership_requests %}
+        <tr>
+          <td>#{{ req.request_id }}</td>
+          <td><span class="status-badge status-{{ req.request_type }}">{{ req.request_type|upper }}</span></td>
+          <td>{{ req.requested_plan_name or "—" }}</td>
+          <td>{{ req.submitted_at[:10] }}</td>
+          <td>{{ req.reason or "—" }}</td>
+          <td>
+            <span class="status-badge status-{{ 'active' if req.request_status == 'approved' else ('overdue' if req.request_status == 'rejected' else 'pending') }}">
+              {{ req.request_status|upper }}
+            </span>
+          </td>
+          <td>{{ req.reviewer_first_name ~ ' ' ~ req.reviewer_last_name if req.reviewer_first_name else "—" }}</td>
+          <td>{{ req.reviewed_at[:10] if req.reviewed_at else "—" }}</td>
+          <td>
+            {% if req.request_status == 'pending' %}
+              <a class="action-link btn-sm" href="{{ url_for('request_detail', request_id=req.request_id) }}">Review</a>
+            {% else %}
+              <a class="action-link btn-sm" style="background: #576a84;" href="{{ url_for('request_detail', request_id=req.request_id) }}">View</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">No membership change requests recorded for this subscription.</p>
+  {% endif %}
+</section>
+
 <!-- Billing & Invoices Quick Summary -->
 <section class="panel" aria-label="Recent invoices for subscription">
   <div class="panel-top">

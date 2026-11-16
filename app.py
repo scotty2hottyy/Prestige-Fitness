@@ -22,6 +22,8 @@ from member_routes import register_member_routes
 from attendance_routes import register_attendance_routes
 from subscription_routes import register_subscription_routes
 from billing_routes import register_billing_routes
+from report_routes import register_report_routes
+from request_routes import register_request_routes
 from auth_routes import (
     auth_bp,
     get_current_user,
@@ -48,6 +50,7 @@ STAFF_NAV = (
     ("/subscriptions", "Subscriptions"),
     ("/billing", "Billing"),
     ("/attendance", "Attendance"),
+    ("/reports", "Reports"),
 )
 
 ADMIN_NAV = (
@@ -56,6 +59,7 @@ ADMIN_NAV = (
     ("/subscriptions", "Subscriptions"),
     ("/billing", "Billing"),
     ("/attendance", "Attendance"),
+    ("/reports", "Reports"),
     ("/admin/users", "User Management"),
     ("/admin/settings", "Admin Settings"),
 )
@@ -182,6 +186,7 @@ def create_app(database_path=None):
             legacy_attendance = session.get("_attendance_csrf")
             legacy_subscription = session.get("_subscription_csrf")
             legacy_billing = session.get("_billing_csrf")
+            legacy_request = session.get("_request_csrf")
 
             supplied = (
                 request.form.get("csrf_token")
@@ -200,6 +205,8 @@ def create_app(database_path=None):
                 elif legacy_subscription and hmac.compare_digest(legacy_subscription, supplied):
                     is_valid = True
                 elif legacy_billing and hmac.compare_digest(legacy_billing, supplied):
+                    is_valid = True
+                elif legacy_request and hmac.compare_digest(legacy_request, supplied):
                     is_valid = True
 
             if not is_valid:
@@ -435,11 +442,13 @@ def create_app(database_path=None):
     application.register_blueprint(admin_bp)
     application.register_blueprint(portal_bp)
 
-    # Attach member, attendance, subscription, and billing forms
+    # Attach member, attendance, subscription, billing, report, and request forms
     register_member_routes(application)
     register_attendance_routes(application)
     register_subscription_routes(application)
     register_billing_routes(application)
+    register_report_routes(application)
+    register_request_routes(application)
 
     return application
 

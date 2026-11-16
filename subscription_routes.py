@@ -155,6 +155,32 @@ def _get_subscription_detail_data(db, subscription_id: int):
         ).fetchall()
     ]
 
+    # Membership change requests
+    membership_requests = [
+        dict(row)
+        for row in db.execute(
+            """
+            SELECT r.*, p.plan_name as requested_plan_name,
+                   st.first_name as reviewer_first_name, st.last_name as reviewer_last_name
+            FROM MembershipRequests r
+            LEFT JOIN MembershipPlans p ON p.plan_id = r.requested_plan_id
+            LEFT JOIN Staff st ON st.staff_id = r.reviewed_by_staff_id
+            WHERE r.subscription_id = ?
+            ORDER BY r.request_id DESC
+            """,
+            (subscription_id,),
+        ).fetchall()
+    ]
+
+    pending_plan = None
+    if sub.get("pending_plan_id"):
+        plan_row = db.execute(
+            "SELECT * FROM MembershipPlans WHERE plan_id = ?",
+            (sub["pending_plan_id"],),
+        ).fetchone()
+        if plan_row:
+            pending_plan = dict(plan_row)
+
     allowed_transitions = sorted(
         ALLOWED_TRANSITIONS.get(sub["subscription_status"], set())
     )
@@ -166,6 +192,8 @@ def _get_subscription_detail_data(db, subscription_id: int):
         "commission": commission,
         "available_members": available_members,
         "invoices": invoices,
+        "membership_requests": membership_requests,
+        "pending_plan": pending_plan,
         "allowed_transitions": allowed_transitions,
     }
 

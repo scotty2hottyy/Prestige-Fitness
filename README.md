@@ -267,6 +267,52 @@ PYTHONPATH=. .venv/bin/pytest tests/test_billing_interface.py -v
 - Simulated invoice creation form with subscription selection: `docs/screenshots/billing_invoice_creation.png`
 - Billing directory with status badges and quick actions: `docs/screenshots/billing_directory.png`
 
+## Administrative reports, member portal, and request management (Issue #26)
+
+Staff, administrators, and gym members can manage operational reports, self-service membership changes, and managerial review workflows:
+
+- **Administrative Reports (`/reports` & `/admin/reports`):**
+  - **Executive KPI Cards:** Real-time summary statistics for active subscriptions, total enrolled members, collected revenue, outstanding balances, employee commissions, and total gym visits.
+  - **Membership Plans & Active Subscriptions:** Plan performance breakdown (active subscriptions count, enrolled members count, agreed recurring value) and full active subscriptions table matching grading query Q1.
+  - **Revenue & Invoices:** Plan-by-plan collected revenue breakdown matching Q4, total invoiced/collected/outstanding amounts, and open/overdue invoices table with 7-day grace period tracking matching Q3.
+  - **Employee Signup Commissions:** Staff commission performance table (pending, earned, paid, voided, total) and detailed recent commission audit records.
+  - **Attendance Statistics:** Check-in analytics (total visits, unique members, completed visits, open visits) and top attending members ranking matching Q5.
+  - **Date Filter & Tabs:** Supports snapshot date filtering (`as_of=YYYY-MM-DD`) for historical audits and tabbed navigation (`overview`, `plans`, `financials`, `commissions`, `attendance`).
+- **Role-Restricted Member Portal (`/portal`):**
+  - Authenticated members (`role: user`) view only their own membership profile, active subscriptions, household roster, invoices, payment history, and check-in records.
+  - Cross-account access is strictly prevented at the database and session layer.
+  - **Member Change Request Submission (`/portal/subscriptions/<id>/request`):**
+    - Primary account holders can submit plan changes (upgrade to higher-tier plan, downgrade to lower-tier plan, or cancellation of renewal).
+    - Dependent family members and non-primary users are forbidden (403) from submitting change requests.
+    - Validates against duplicate pending requests, identical plan selections, or requests on terminal subscriptions.
+    - Real-time request tracking on `/portal/subscriptions` displaying status badges (`PENDING REVIEW`, `APPROVED`, `REJECTED`) and full request history.
+- **Staff Request Management (`/subscriptions/requests` & `/subscriptions/requests/<id>`):**
+  - Staff and administrators can view and manage all member-submitted change requests.
+  - Filter by status (`all`, `pending`, `approved`, `rejected`) with database-level pagination (50 records per page).
+  - Detailed request review page displaying primary member profile links, subscription details, plan comparisons, and household capacity validation (alerts if household roster exceeds destination plan capacity).
+  - **Manager Authorization Enforcement:** Only active staff with the `manager` role are authorized to review and decide change requests; front-desk staff attempts are rejected with HTTP 400.
+  - **Automated Lifecycle Processing:**
+    - Approving an upgrade or downgrade schedules `pending_plan_id` and `pending_plan_effective_date = next_billing_date`.
+    - Approving a cancellation disables `auto_renew = 0` while preserving paid-through gym access.
+    - Rejecting a request updates request status to `rejected` without modifying the subscription.
+  - **Scheduled Plan Application:** Staff can apply scheduled plan changes on their effective date via `/subscriptions/<id>/apply-plan`, atomically updating subscription agreed rates and generating the new period invoice.
+- **Security & Access Control:**
+  - Reports and staff request management are strictly restricted to Staff and Admin accounts (`@role_required("admin", "staff")`). Member users receive 403 Forbidden; unauthenticated requests redirect (302) to `/login`.
+  - All state-modifying POST requests enforce session anti-CSRF token verification.
+
+Run focused tests:
+
+```bash
+PYTHONPATH=. .venv/bin/pytest tests/test_admin_reports_and_portal.py -v
+```
+
+**Verification Evidence & Screenshots:**
+- Operational and financial reports dashboard: `docs/screenshots/admin_reports_overview.png`
+- Member portal subscription view and change request submission form: `docs/screenshots/member_portal_subscriptions_and_request.png`
+- Manager request review interface with roster capacity check and decision form: `docs/screenshots/staff_request_management_review.png`
+- Staff membership change requests directory: `docs/screenshots/staff_requests_directory.png`
+
+
 
 
 ## Database-Level Pagination
