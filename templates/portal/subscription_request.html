@@ -1,0 +1,132 @@
+{% extends "base.html" %}
+
+{% block title %}Request Membership Change · Prestige Fitness{% endblock %}
+{% block eyebrow %}Gym Member Portal{% endblock %}
+{% block heading %}Request Membership Change{% endblock %}
+{% block subtitle %}Subscription #{{ sub.subscription_id }} · Current: {{ sub.plan_name }} (${{ "%.2f"|format(current_rate / 100) }}/{{ "yr" if sub.billing_frequency == "annual" else "mo" }}){% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('portal.subscriptions') }}">← Back to my subscriptions</a></p>
+
+{% if error %}
+  <div class="error" role="alert">{{ error }}</div>
+{% endif %}
+
+{% if pending_request %}
+  <div class="notice" role="status" style="border-left-color: #d97706; margin-bottom: 1.5rem;">
+    <strong>Request Already Pending:</strong> You submitted a <strong>{{ pending_request.request_type }}</strong> request on {{ pending_request.submitted_at[:10] }}. A gym manager is currently reviewing it.
+  </div>
+{% endif %}
+
+<section class="panel" aria-label="Membership change request form">
+  <div class="panel-top">
+    <h2>Subscription Recap</h2>
+    <p>Status: <span class="status-badge status-{{ sub.subscription_status }}">{{ sub.subscription_status|title }}</span></p>
+  </div>
+
+  <dl class="profile-details" style="margin-bottom: 1.5rem;">
+    <div><dt>Current Plan</dt><dd><strong>{{ sub.plan_name }}</strong> ({{ sub.plan_category|title }})</dd></div>
+    <div><dt>Billing Frequency</dt><dd>{{ sub.billing_frequency|title }}</dd></div>
+    <div><dt>Current Rate</dt><dd>${{ "%.2f"|format(current_rate / 100) }} / {{ "year" if sub.billing_frequency == "annual" else "month" }}</dd></div>
+    <div><dt>Next Billing Date</dt><dd>{{ sub.next_billing_date or "—" }}</dd></div>
+    <div><dt>Auto-Renewal</dt><dd>{{ "Enabled" if sub.auto_renew else "Disabled" }}</dd></div>
+  </dl>
+
+  {% if not pending_request %}
+  <form method="post" action="{{ url_for('portal.subscription_request', subscription_id=sub.subscription_id) }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+
+    <div class="member-form-grid">
+      <div class="form-field" style="grid-column: 1 / -1;">
+        <label for="request_type">Request Type *</label>
+        <select id="request_type" name="request_type" class="form-select" required onchange="updateFormDisplay()">
+          <option value="">Select a request type</option>
+          <option value="upgrade" {% if values.request_type == 'upgrade' %}selected{% endif %}>Upgrade Plan (Move to a higher-tier membership)</option>
+          <option value="downgrade" {% if values.request_type == 'downgrade' %}selected{% endif %}>Downgrade Plan (Move to a lower-tier membership)</option>
+          <option value="cancellation" {% if values.request_type == 'cancellation' %}selected{% endif %}>Cancel Renewal (Turn off auto-renew at period end)</option>
+        </select>
+        <span class="hint">Approved plan changes take effect on your next scheduled billing date ({{ sub.next_billing_date }}).</span>
+      </div>
+
+      <div id="plan-field-box" class="form-field" style="grid-column: 1 / -1; display: none;">
+        <label for="requested_plan_id">Select New Membership Plan *</label>
+        <select id="requested_plan_id" name="requested_plan_id" class="form-select">
+          <option value="">Select a plan</option>
+          <optgroup id="upgrade-group" label="Higher-Tier Upgrade Plans">
+            {% for p in upgrade_plans %}
+              <option value="{{ p.plan_id }}" class="plan-upgrade-opt" {% if values.requested_plan_id|string == p.plan_id|string %}selected{% endif %}>
+                {{ p.plan_name }} ({{ p.plan_category|title }}) — ${{ "%.2f"|format(p.price_cents / 100) }}/{{ "yr" if sub.billing_frequency == "annual" else "mo" }} (Up to {{ p.max_members }} member{{ 's' if p.max_members != 1 else '' }})
+              </option>
+            {% endfor %}
+          </optgroup>
+          <optgroup id="downgrade-group" label="Lower-Tier Downgrade Plans">
+            {% for p in downgrade_plans %}
+              <option value="{{ p.plan_id }}" class="plan-downgrade-opt" {% if values.requested_plan_id|string == p.plan_id|string %}selected{% endif %}>
+                {{ p.plan_name }} ({{ p.plan_category|title }}) — ${{ "%.2f"|format(p.price_cents / 100) }}/{{ "yr" if sub.billing_frequency == "annual" else "mo" }} (Up to {{ p.max_members }} member{{ 's' if p.max_members != 1 else '' }})
+              </option>
+            {% endfor %}
+          </optgroup>
+        </select>
+        <span class="hint">Price rates correspond to your current {{ sub.billing_frequency }} billing schedule.</span>
+      </div>
+
+      <div id="cancellation-notice-box" style="grid-column: 1 / -1; display: none; background: #fee2e2; border-left: 4px solid #991b1b; padding: 0.85rem 1rem; border-radius: 4px;">
+        <p style="margin: 0; color: #991b1b; font-size: 0.9rem;">
+          <strong>Cancellation Policy:</strong> When approved, automatic renewal will be disabled. Your gym access and membership privileges remain fully active until your paid-through date ({{ sub.paid_through_date or "end of period" }}). No refunds are issued for already paid periods.
+        </p>
+      </div>
+
+      <div class="form-field" style="grid-column: 1 / -1;">
+        <label for="reason">Reason for Request (Optional)</label>
+        <textarea id="reason" name="reason" rows="3" maxlength="1000" placeholder="Optional notes or feedback for gym management..." style="width: 100%; padding: 0.75rem; border: 1px solid #a9b8cb; border-radius: 0.45rem; font: inherit;">{{ values.reason or '' }}</textarea>
+        <span class="hint">Up to 1000 characters.</span>
+      </div>
+    </div>
+
+    <div class="form-actions" style="margin-top: 1.5rem;">
+      <button type="submit">Submit change request</button>
+      <a class="action-link" style="background: #576a84;" href="{{ url_for('portal.subscriptions') }}">Cancel</a>
+    </div>
+  </form>
+  {% else %}
+    <p><a class="action-link" href="{{ url_for('portal.subscriptions') }}">Return to subscriptions</a></p>
+  {% endif %}
+</section>
+
+<script>
+function updateFormDisplay() {
+  var typeSel = document.getElementById('request_type');
+  var planBox = document.getElementById('plan-field-box');
+  var cancelBox = document.getElementById('cancellation-notice-box');
+  var upGroup = document.getElementById('upgrade-group');
+  var downGroup = document.getElementById('downgrade-group');
+  var planSel = document.getElementById('requested_plan_id');
+
+  if (!typeSel) return;
+  var val = typeSel.value;
+
+  if (val === 'cancellation') {
+    planBox.style.display = 'none';
+    cancelBox.style.display = 'block';
+    planSel.removeAttribute('required');
+  } else if (val === 'upgrade') {
+    planBox.style.display = 'block';
+    cancelBox.style.display = 'none';
+    upGroup.style.display = '';
+    downGroup.style.display = 'none';
+    planSel.setAttribute('required', 'required');
+  } else if (val === 'downgrade') {
+    planBox.style.display = 'block';
+    cancelBox.style.display = 'none';
+    upGroup.style.display = 'none';
+    downGroup.style.display = '';
+    planSel.setAttribute('required', 'required');
+  } else {
+    planBox.style.display = 'none';
+    cancelBox.style.display = 'none';
+    planSel.removeAttribute('required');
+  }
+}
+document.addEventListener('DOMContentLoaded', updateFormDisplay);
+</script>
+{% endblock %}

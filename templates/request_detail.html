@@ -1,0 +1,223 @@
+{% extends "base.html" %}
+
+{% block title %}Request #{{ req.request_id }} · Prestige Fitness{% endblock %}
+{% block heading %}Membership Request #{{ req.request_id }}{% endblock %}
+{% block subtitle %}
+  {{ req.request_type|title }} Request ·
+  <span class="status-badge status-{{ 'active' if req.request_status == 'approved' else ('overdue' if req.request_status == 'rejected' else 'pending') }}">
+    {{ req.request_status|upper }}
+  </span>
+{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('request_list') }}">← Back to membership requests</a></p>
+
+{% if notice %}<div class="notice" role="status">{{ notice }}</div>{% endif %}
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
+<!-- Request Overview Panel -->
+<section class="panel" aria-label="Request overview">
+  <div class="panel-top">
+    <h2>Request Overview</h2>
+    <p>
+      Submitted on <strong>{{ req.submitted_at[:10] }}</strong> ({{ req.submitted_at }})
+    </p>
+  </div>
+
+  <dl class="profile-details">
+    <div>
+      <dt>Request ID</dt>
+      <dd>#{{ req.request_id }}</dd>
+    </div>
+
+    <div>
+      <dt>Request Type</dt>
+      <dd><span class="status-badge status-{{ req.request_type }}">{{ req.request_type|upper }}</span></dd>
+    </div>
+
+    <div>
+      <dt>Primary Account Holder</dt>
+      <dd>
+        <a href="{{ url_for('member_detail', member_id=req.member_id) }}">
+          {{ req.member_first_name }} {{ req.member_last_name }}
+        </a>
+        (Member #{{ req.member_id }})
+      </dd>
+    </div>
+
+    <div>
+      <dt>Primary Member Email</dt>
+      <dd>{{ req.member_email }}</dd>
+    </div>
+
+    <div>
+      <dt>Associated Subscription</dt>
+      <dd>
+        <a href="{{ url_for('subscription_detail', subscription_id=req.subscription_id) }}">
+          Subscription #{{ req.subscription_id }} ({{ req.current_plan_name }})
+        </a>
+      </dd>
+    </div>
+
+    <div>
+      <dt>Current Plan</dt>
+      <dd>{{ req.current_plan_name }} ({{ req.current_plan_category|title }})</dd>
+    </div>
+
+    <div>
+      <dt>Billing Frequency</dt>
+      <dd>{{ req.billing_frequency|title }}</dd>
+    </div>
+
+    <div>
+      <dt>Agreed Current Rate</dt>
+      <dd>${{ "%.2f"|format(req.agreed_price_cents / 100) }} / {{ "year" if req.billing_frequency == "annual" else "month" }}</dd>
+    </div>
+
+    <div>
+      <dt>Next Billing Date</dt>
+      <dd><strong>{{ req.next_billing_date or "—" }}</strong></dd>
+    </div>
+
+    <div>
+      <dt>Auto-Renew</dt>
+      <dd>{{ "Enabled" if req.auto_renew else "Disabled" }}</dd>
+    </div>
+
+    <div>
+      <dt>Paid-Through Date</dt>
+      <dd>{{ req.paid_through_date or "Pending first payment" }}</dd>
+    </div>
+
+    <div>
+      <dt>Current Household Roster</dt>
+      <dd><strong>{{ req.roster_count }}</strong> enrolled member{{ 's' if req.roster_count != 1 else '' }}</dd>
+    </div>
+
+    {% if req.request_type in ('upgrade', 'downgrade') %}
+    <div>
+      <dt>Requested Target Plan</dt>
+      <dd><strong>{{ req.target_plan_name }}</strong> ({{ req.target_plan_category|title }})</dd>
+    </div>
+
+    <div>
+      <dt>Target Plan Rate</dt>
+      <dd>
+        {% set target_price = req.target_annual_cents if req.billing_frequency == 'annual' else req.target_monthly_cents %}
+        ${{ "%.2f"|format(target_price / 100) }} / {{ "year" if req.billing_frequency == "annual" else "month" }}
+      </dd>
+    </div>
+
+    <div>
+      <dt>Target Plan Capacity</dt>
+      <dd>
+        Up to {{ req.target_max_members }} member{{ 's' if req.target_max_members != 1 else '' }}
+        {% if req.roster_count > req.target_max_members %}
+          <span style="color: #991b1b; font-weight: 700;">(Exceeds Capacity: {{ req.roster_count }} > {{ req.target_max_members }})</span>
+        {% else %}
+          <span style="color: #166534; font-weight: 600;">(Fits Current Roster)</span>
+        {% endif %}
+      </dd>
+    </div>
+    {% endif %}
+
+    <div style="grid-column: 1 / -1;">
+      <dt>Member's Stated Reason</dt>
+      <dd>{{ req.reason or "No reason provided." }}</dd>
+    </div>
+  </dl>
+</section>
+
+<!-- Review Action Panel -->
+<section class="panel" aria-label="Request review and audit decision">
+  <div class="panel-top">
+    <h2>Manager Review & Decision</h2>
+    <p>
+      Current Status:
+      <span class="status-badge status-{{ 'active' if req.request_status == 'approved' else ('overdue' if req.request_status == 'rejected' else 'pending') }}">
+        {{ req.request_status|upper }}
+      </span>
+    </p>
+  </div>
+
+  {% if req.request_status == 'pending' %}
+    {% if req.target_max_members and req.roster_count > req.target_max_members %}
+      <div class="error" role="alert" style="margin-bottom: 1.25rem;">
+        <strong>Capacity Constraint Alert:</strong> This subscription has {{ req.roster_count }} active members on its household roster, but the requested plan ({{ req.target_plan_name }}) only allows {{ req.target_max_members }} member{{ 's' if req.target_max_members != 1 else '' }}. Approving this plan change will be rejected by business logic until excess roster members are removed.
+      </div>
+    {% endif %}
+
+    <form method="post" action="{{ url_for('request_review', request_id=req.request_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="member-form-grid">
+        <div class="form-field">
+          <label for="decision">Review Decision *</label>
+          <select id="decision" name="decision" class="form-select" required>
+            <option value="">Select decision</option>
+            <option value="approved">Approve Request</option>
+            <option value="rejected">Reject Request</option>
+          </select>
+          <span class="hint">Approved plan changes take effect on {{ req.next_billing_date or 'next billing date' }}. Approved cancellations turn off auto-renewal.</span>
+        </div>
+
+        <div class="form-field">
+          <label for="reviewed_by_staff_id">Reviewing Manager *</label>
+          <select id="reviewed_by_staff_id" name="reviewed_by_staff_id" class="form-select" required>
+            <option value="">Select an active manager</option>
+            {% for m in managers %}
+              <option value="{{ m.staff_id }}" {% if default_manager_id|string == m.staff_id|string %}selected{% endif %}>
+                {{ m.first_name }} {{ m.last_name }} ({{ m.role|title }})
+              </option>
+            {% endfor %}
+          </select>
+          <span class="hint">Business rule: Only active staff with the manager role are authorized to review change requests.</span>
+        </div>
+
+        <div class="form-field">
+          <label for="reviewed_at">Review Timestamp (UTC) *</label>
+          <input id="reviewed_at" type="text" name="reviewed_at" value="{{ now_utc }}" required>
+          <span class="hint">Canonical UTC timestamp format: YYYY-MM-DDTHH:MM:SSZ</span>
+        </div>
+      </div>
+
+      <div class="form-actions" style="margin-top: 1.5rem;">
+        <button type="submit">Submit review decision</button>
+        <a class="action-link" style="background: #576a84;" href="{{ url_for('request_list') }}">Cancel</a>
+      </div>
+    </form>
+  {% else %}
+    <dl class="profile-details">
+      <div>
+        <dt>Review Decision</dt>
+        <dd>
+          <span class="status-badge status-{{ 'active' if req.request_status == 'approved' else 'overdue' }}">
+            {{ req.request_status|upper }}
+          </span>
+        </dd>
+      </div>
+
+      <div>
+        <dt>Reviewed By Manager</dt>
+        <dd>{{ req.reviewer_first_name }} {{ req.reviewer_last_name }} ({{ req.reviewer_role|title }})</dd>
+      </div>
+
+      <div>
+        <dt>Reviewed Timestamp (UTC)</dt>
+        <dd>{{ req.reviewed_at }}</dd>
+      </div>
+
+      <div>
+        <dt>Effective Date</dt>
+        <dd><strong>{{ req.effective_date or "Immediate / None" }}</strong></dd>
+      </div>
+    </dl>
+
+    {% if req.request_status == 'approved' and req.pending_plan_id %}
+      <div class="notice" role="status" style="margin-top: 1.25rem;">
+        <strong>Scheduled Plan Change:</strong> This plan change is approved and scheduled to take effect on <strong>{{ req.pending_plan_effective_date }}</strong>. On that date, staff can apply the scheduled plan to update subscription rates and generate the first period invoice.
+      </div>
+    {% endif %}
+  {% endif %}
+</section>
+{% endblock %}

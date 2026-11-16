@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+
+{% block title %}Membership Requests · Prestige Fitness{% endblock %}
+{% block heading %}Membership Change Requests{% endblock %}
+{% block subtitle %}Review member-submitted plan upgrade, downgrade, and cancellation requests{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('subscriptions') }}">← Back to subscriptions directory</a></p>
+
+{% if notice %}<div class="notice" role="status">{{ notice }}</div>{% endif %}
+{% if error %}<div class="error" role="alert">{{ error }}</div>{% endif %}
+
+<!-- Filter actions bar -->
+<div class="panel" style="margin-bottom: 1.25rem; padding: 0.85rem 1.25rem;">
+  <div class="form-actions" style="margin: 0;">
+    <a class="action-link {% if status_filter != 'all' %}btn-sm{% endif %}" style="{% if status_filter != 'all' %}background: #475569;{% endif %}" href="{{ url_for('request_list', status='all') }}">
+      All Requests
+    </a>
+    <a class="action-link {% if status_filter != 'pending' %}btn-sm{% endif %}" style="{% if status_filter != 'pending' %}background: #475569;{% endif %}" href="{{ url_for('request_list', status='pending') }}">
+      Pending Review
+      {% if pending_count > 0 %}
+        <span style="background: #d97706; color: #fff; padding: 0.1rem 0.4rem; border-radius: 9999px; font-size: 0.72rem; margin-left: 0.35rem;">{{ pending_count }}</span>
+      {% endif %}
+    </a>
+    <a class="action-link {% if status_filter != 'approved' %}btn-sm{% endif %}" style="{% if status_filter != 'approved' %}background: #475569;{% endif %}" href="{{ url_for('request_list', status='approved') }}">
+      Approved
+    </a>
+    <a class="action-link {% if status_filter != 'rejected' %}btn-sm{% endif %}" style="{% if status_filter != 'rejected' %}background: #475569;{% endif %}" href="{{ url_for('request_list', status='rejected') }}">
+      Rejected
+    </a>
+  </div>
+</div>
+
+<section class="panel" aria-label="Membership requests table">
+  <div class="panel-top">
+    <h2>{{ status_filter|title }} Requests</h2>
+    {% if pagination %}
+      <p>{{ pagination.total_records }} matching record{{ 's' if pagination.total_records != 1 else '' }} · Page {{ pagination.page }} of {{ pagination.total_pages }}</p>
+    {% endif %}
+  </div>
+
+  {% if requests %}
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Request #</th>
+          <th>Sub ID</th>
+          <th>Primary Member</th>
+          <th>Type</th>
+          <th>Current Plan</th>
+          <th>Target Plan</th>
+          <th>Submitted</th>
+          <th>Status</th>
+          <th>Reviewer</th>
+          <th>Review Date</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in requests %}
+        <tr>
+          <td>#{{ r.request_id }}</td>
+          <td>
+            <a href="{{ url_for('subscription_detail', subscription_id=r.subscription_id) }}">#{{ r.subscription_id }}</a>
+          </td>
+          <td>
+            <a href="{{ url_for('member_detail', member_id=r.member_id) }}">{{ r.member_name }}</a>
+          </td>
+          <td>
+            <span class="status-badge status-{{ r.request_type }}">{{ r.request_type|upper }}</span>
+          </td>
+          <td>{{ r.current_plan_name }}</td>
+          <td>{{ r.requested_plan_name or "—" }}</td>
+          <td>{{ r.submitted_at[:10] }}</td>
+          <td>
+            <span class="status-badge status-{{ 'active' if r.request_status == 'approved' else ('overdue' if r.request_status == 'rejected' else 'pending') }}">
+              {{ r.request_status|upper }}
+            </span>
+          </td>
+          <td>{{ r.reviewer_name or "—" }}</td>
+          <td>{{ r.reviewed_at[:10] if r.reviewed_at else "—" }}</td>
+          <td>
+            {% if r.request_status == 'pending' %}
+              <a class="action-link btn-sm" href="{{ url_for('request_detail', request_id=r.request_id) }}">Review</a>
+            {% else %}
+              <a class="action-link btn-sm" style="background: #576a84;" href="{{ url_for('request_detail', request_id=r.request_id) }}">View</a>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+    <p class="empty">No membership change requests found matching this filter.</p>
+  {% endif %}
+
+  {% if pagination and pagination.total_pages > 1 %}
+  <nav class="pagination-container" aria-label="Requests pagination">
+    <div class="pagination-info">
+      Page {{ pagination.page }} of {{ pagination.total_pages }} ({{ pagination.total_records }} total records)
+    </div>
+    <div class="pagination-nav">
+      {% if pagination.has_prev %}
+        <a class="pagination-link pagination-prev" href="{{ url_for('request_list', status=status_filter, page=pagination.prev_page) }}" aria-label="Previous page">Previous</a>
+      {% else %}
+        <span class="pagination-link disabled pagination-prev" aria-disabled="true">Previous</span>
+      {% endif %}
+
+      {% for p in pagination.page_numbers %}
+        {% if p == pagination.page %}
+          <span class="pagination-link current" aria-current="page">{{ p }}</span>
+        {% else %}
+          <a class="pagination-link" href="{{ url_for('request_list', status=status_filter, page=p) }}" aria-label="Page {{ p }}">{{ p }}</a>
+        {% endif %}
+      {% endfor %}
+
+      {% if pagination.has_next %}
+        <a class="pagination-link pagination-next" href="{{ url_for('request_list', status=status_filter, page=pagination.next_page) }}" aria-label="Next page">Next</a>
+      {% else %}
+        <span class="pagination-link disabled pagination-next" aria-disabled="true">Next</span>
+      {% endif %}
+    </div>
+  </nav>
+  {% endif %}
+</section>
+
+<p class="hint">Membership change requests are submitted by primary account holders via the member portal and must be reviewed by active managers.</p>
+{% endblock %}
