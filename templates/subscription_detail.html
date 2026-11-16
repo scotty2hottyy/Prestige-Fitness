@@ -1,0 +1,372 @@
+{% extends "base.html" %}
+
+{% block title %}Subscription #{{ sub.subscription_id }} · Prestige Fitness{% endblock %}
+{% block heading %}Subscription #{{ sub.subscription_id }}{% endblock %}
+{% block subtitle %}{{ sub.plan_name }} ({{ sub.plan_category|title }}) · <span class="status-badge status-{{ sub.subscription_status }}">{{ sub.subscription_status|title }}</span>{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('subscriptions') }}">← Back to subscriptions directory</a></p>
+
+{% if notice %}
+  <div class="notice" role="status">{{ notice }}</div>
+{% endif %}
+
+{% if error %}
+  <div class="error" role="alert">{{ error }}</div>
+{% endif %}
+
+<!-- Subscription Details Panel -->
+<section class="panel" aria-label="Subscription details">
+  <div class="panel-top">
+    <h2>Subscription Overview</h2>
+    <p>
+      Status: <span class="status-badge status-{{ sub.subscription_status }}">{{ sub.subscription_status|title }}</span>
+    </p>
+  </div>
+
+  <dl class="profile-details">
+    <div>
+      <dt>Primary Account Holder</dt>
+      <dd>
+        <strong>
+          <a href="{{ url_for('member_detail', member_id=sub.primary_member_id) }}">
+            {{ sub.primary_first_name }} {{ sub.primary_last_name }}
+          </a>
+        </strong>
+        · Member #{{ sub.primary_member_id }}
+      </dd>
+    </div>
+
+    <div>
+      <dt>Primary Member Email</dt>
+      <dd>{{ sub.primary_email }}</dd>
+    </div>
+
+    <div>
+      <dt>Primary Member Profile Status</dt>
+      <dd>
+        <span class="status-badge status-{{ sub.primary_profile_status }}">
+          {{ sub.primary_profile_status|title }}
+        </span>
+      </dd>
+    </div>
+
+    <div>
+      <dt>Signup Employee</dt>
+      <dd>
+        <strong>{{ sub.staff_first_name }} {{ sub.staff_last_name }}</strong>
+        (Staff #{{ sub.signup_staff_id }} · {{ sub.staff_role }})
+      </dd>
+    </div>
+
+    <div>
+      <dt>Membership Plan</dt>
+      <dd>
+        <strong>{{ sub.plan_name }}</strong> ({{ sub.plan_category|title }})
+      </dd>
+    </div>
+
+    <div>
+      <dt>Plan Family Limit</dt>
+      <dd>
+        <strong>{{ sub.max_members }} member{{ 's' if sub.max_members != 1 else '' }} max</strong>
+      </dd>
+    </div>
+
+    <div>
+      <dt>Billing Frequency</dt>
+      <dd><strong>{{ sub.billing_frequency|title }}</strong></dd>
+    </div>
+
+    <div>
+      <dt>Agreed Rate</dt>
+      <dd>
+        <strong>${{ "%.2f"|format(sub.agreed_price_cents / 100) }}</strong> /
+        {{ "year" if sub.billing_frequency == "annual" else "month" }}
+      </dd>
+    </div>
+
+    <div>
+      <dt>Start Date</dt>
+      <dd>{{ sub.start_date }}</dd>
+    </div>
+
+    <div>
+      <dt>End Date</dt>
+      <dd>{{ sub.end_date or "None (Ongoing)" }}</dd>
+    </div>
+
+    <div>
+      <dt>Paid-Through Date</dt>
+      <dd>{{ sub.paid_through_date or "Pending first payment" }}</dd>
+    </div>
+
+    <div>
+      <dt>Next Billing Date</dt>
+      <dd>{{ sub.next_billing_date or "—" }}</dd>
+    </div>
+
+    <div>
+      <dt>Auto-Renew</dt>
+      <dd>{{ "Enabled" if sub.auto_renew else "Disabled" }}</dd>
+    </div>
+
+    <div>
+      <dt>Created Timestamp (UTC)</dt>
+      <dd>{{ sub.created_at }}</dd>
+    </div>
+
+    <div>
+      <dt>Signup Commission</dt>
+      <dd>
+        {% if commission %}
+          ${{ "%.2f"|format(commission.amount_cents / 100) }} —
+          <span class="status-badge status-{{ 'active' if commission.commission_status == 'earned' else 'pending' }}">
+            {{ commission.commission_status|title }}
+          </span>
+          {% if commission.earned_at %}(Earned {{ commission.earned_at }}){% endif %}
+        {% else %}
+          —
+        {% endif %}
+      </dd>
+    </div>
+  </dl>
+</section>
+
+<!-- Family Roster Management Panel -->
+<section class="panel" aria-label="Family roster management">
+  <div class="panel-top">
+    <h2>Household Family Roster</h2>
+    <p>
+      <strong>{{ active_roster|length }} of {{ sub.max_members }}</strong> member{{ 's' if sub.max_members != 1 else '' }} currently enrolled
+      {% if sub.plan_category == "family" and active_roster|length >= sub.max_members %}
+        · <strong style="color: #983c40;">Plan capacity reached</strong>
+      {% endif %}
+    </p>
+  </div>
+
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">Member ID</th>
+          <th scope="col">Name</th>
+          <th scope="col">Relationship</th>
+          <th scope="col">Joined Date</th>
+          <th scope="col">Left Date</th>
+          <th scope="col">Profile Status</th>
+          <th scope="col">Roster Status</th>
+          <th scope="col">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for r in roster %}
+          <tr>
+            <td>
+              <a href="{{ url_for('member_detail', member_id=r.member_id) }}">#{{ r.member_id }}</a>
+            </td>
+            <td>
+              <strong>{{ r.first_name }} {{ r.last_name }}</strong>
+              {% if r.member_id == sub.primary_member_id %}
+                <em>(Primary)</em>
+              {% endif %}
+            </td>
+            <td>{{ (r.family_relationship or "self")|title }}</td>
+            <td>{{ r.joined_date }}</td>
+            <td>{{ r.left_date or "—" }}</td>
+            <td>
+              <span class="status-badge status-{{ r.profile_status }}">
+                {{ r.profile_status|title }}
+              </span>
+            </td>
+            <td>
+              {% if not r.left_date %}
+                <span class="status-badge status-active">Active</span>
+              {% else %}
+                <span class="status-badge status-canceled">Left</span>
+              {% endif %}
+            </td>
+            <td>
+              {% if not r.left_date and r.member_id != sub.primary_member_id and sub.subscription_status not in ('canceled', 'expired') %}
+                <form method="post" action="{{ url_for('subscription_roster_remove', subscription_id=sub.subscription_id) }}" style="display:inline-flex; align-items:center; gap:0.4rem;">
+                  <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                  <input type="hidden" name="member_id" value="{{ r.member_id }}">
+                  <input type="date" name="left_date" value="{{ today }}" title="Effective departure date" style="padding:0.35rem 0.5rem; font-size:0.8rem; border:1px solid #a9b8cb; border-radius:0.35rem;">
+                  <button type="submit" class="danger btn-sm">Remove</button>
+                </form>
+              {% elif r.member_id == sub.primary_member_id %}
+                <em>Primary Holder</em>
+              {% else %}
+                —
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {% if sub.plan_category == "family" %}
+    {% if sub.subscription_status not in ('canceled', 'expired') %}
+      <div style="margin-top: 1.5rem; padding-top: 1.25rem; border-top: 1px solid #e6eaf1;">
+        <h3>Add Member to Family Roster</h3>
+
+        {% if active_roster|length >= sub.max_members %}
+          <div class="notice" role="status" style="margin-bottom: 1rem; border-left-color: #ad3f42;">
+            <strong>Plan capacity limit reached ({{ sub.max_members }}/{{ sub.max_members }} members).</strong>
+            Enrolling an additional member will exceed plan capacity unless an existing member is removed or the plan is upgraded.
+          </div>
+        {% endif %}
+
+        {% if available_members %}
+          <form method="post" action="{{ url_for('subscription_roster_add', subscription_id=sub.subscription_id) }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+            <div class="filter-row" style="gap: 1rem; align-items: flex-end;">
+              <div class="form-field" style="flex: 2; min-width: 250px;">
+                <label for="roster_member_id">Select Member *</label>
+                <select id="roster_member_id" name="member_id" class="form-select" required>
+                  <option value="">Select active member</option>
+                  {% for am in available_members %}
+                    <option value="{{ am.member_id }}">
+                      #{{ am.member_id }} — {{ am.first_name }} {{ am.last_name }} ({{ am.email }})
+                    </option>
+                  {% endfor %}
+                </select>
+              </div>
+
+              <div class="form-field" style="flex: 1; min-width: 140px;">
+                <label for="relationship">Relationship *</label>
+                <select id="relationship" name="relationship" class="form-select" required>
+                  <option value="spouse">Spouse</option>
+                  <option value="child">Child</option>
+                  <option value="other" selected>Other</option>
+                </select>
+              </div>
+
+              <div class="form-field" style="flex: 1; min-width: 150px;">
+                <label for="joined_date">Joined Date *</label>
+                <input id="joined_date" type="date" name="joined_date" value="{{ today }}" required>
+              </div>
+
+              <div>
+                <button type="submit">Add to family roster</button>
+              </div>
+            </div>
+          </form>
+        {% else %}
+          <p class="empty">No other active members available to add to the roster. Register new members first in the Members directory.</p>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="hint" style="margin-top: 1rem;">This subscription is {{ sub.subscription_status }}. Roster modifications are disabled for closed subscriptions.</p>
+    {% endif %}
+  {% else %}
+    <p class="hint" style="margin-top: 1rem;">
+      Individual membership plans are limited to exactly 1 member (the primary holder). Family roster additions require a family membership plan.
+    </p>
+  {% endif %}
+</section>
+
+<!-- Staff Subscription & Lifecycle Management Panel -->
+<section class="panel" aria-label="Subscription lifecycle and status management">
+  <div class="panel-top">
+    <h2>Update Subscription Status & Lifecycle</h2>
+    <p>Current Status: <span class="status-badge status-{{ sub.subscription_status }}">{{ sub.subscription_status|title }}</span></p>
+  </div>
+
+  {% if sub.subscription_status in ('canceled', 'expired') %}
+    <p class="notice">
+      This subscription has reached terminal status (<strong>{{ sub.subscription_status }}</strong>).
+      Historical coverage and records are preserved; no further status transitions are allowed.
+    </p>
+  {% else %}
+    <form method="post" action="{{ url_for('subscription_lifecycle', subscription_id=sub.subscription_id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+      <div class="member-form-grid">
+        <div class="form-field">
+          <label for="lifecycle_status">Change Status</label>
+          <select id="lifecycle_status" name="status" class="form-select">
+            <option value="">Keep current status ({{ sub.subscription_status|title }})</option>
+            {% for st in allowed_transitions %}
+              <option value="{{ st }}">{{ st|title }}</option>
+            {% endfor %}
+          </select>
+          <span class="hint">
+            Allowed from {{ sub.subscription_status }}:
+            {% if allowed_transitions %}
+              {{ allowed_transitions|join(', ') }}
+            {% else %}
+              None
+            {% endif %}
+            (Note: activating requires recorded successful payment).
+          </span>
+        </div>
+
+        <div class="form-field">
+          <label for="lifecycle_auto_renew">Auto-Renewal</label>
+          <select id="lifecycle_auto_renew" name="auto_renew" class="form-select">
+            <option value="">Keep current ({{ "Enabled" if sub.auto_renew else "Disabled" }})</option>
+            <option value="1">Enable Auto-Renew</option>
+            <option value="0">Disable Auto-Renew</option>
+          </select>
+          <span class="hint">Canceled or fixed-end subscriptions cannot auto-renew.</span>
+        </div>
+
+        <div class="form-field">
+          <label for="lifecycle_end_date">End Date</label>
+          <input id="lifecycle_end_date" type="date" name="end_date" value="{{ sub.end_date or '' }}">
+          <span class="hint">Set or change subscription termination date.</span>
+        </div>
+      </div>
+
+      <div class="form-actions" style="margin-top: 1.25rem;">
+        <button type="submit">Update subscription</button>
+      </div>
+    </form>
+  {% endif %}
+</section>
+
+<!-- Billing & Invoices Quick Summary -->
+{% if invoices %}
+<section class="panel" aria-label="Recent invoices for subscription">
+  <div class="panel-top">
+    <h2>Recent Invoices</h2>
+    <p><a href="{{ url_for('billing') }}">View all billing records</a></p>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Invoice ID</th>
+          <th>Period Start</th>
+          <th>Period End</th>
+          <th>Issued Date</th>
+          <th>Due Date</th>
+          <th>Total</th>
+          <th>Voided</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for inv in invoices %}
+          <tr>
+            <td>#{{ inv.invoice_id }}</td>
+            <td>{{ inv.billing_period_start }}</td>
+            <td>{{ inv.billing_period_end }}</td>
+            <td>{{ inv.issued_date }}</td>
+            <td>{{ inv.due_date }}</td>
+            <td>${{ "%.2f"|format(inv.total_cents / 100) }}</td>
+            <td>{{ "Yes" if inv.is_voided else "No" }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+
+<p class="hint">
+  Subscriptions and household rosters are maintained by authorized staff and administrators.
+</p>
+{% endblock %}

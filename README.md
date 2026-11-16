@@ -182,6 +182,45 @@ python -m unittest discover -s tests -p 'test_member_interface.py' -v
 
 **Browser verification evidence:** Visit `/members`, register a fictional member, edit its profile and then deactivate it. Capture screenshots showing the search results, editable form, saved profile and inactive status for the Issue #22 acceptance checklist. Automated tests cover these flows; no screenshots were claimed or created by the GitHub file commits.
 
+## Subscription and family management interface (Issue #23)
+
+Staff and administrators can manage subscriptions and household family rosters via `/subscriptions`:
+
+- **Create Subscription:** `/subscriptions/new` provides a plan selection and enrollment form. Staff select from available membership plans (individual or family), select active primary members, attribute the signup staff employee, configure billing frequency (monthly or annual), start/end dates, auto-renewal, and optional initial family members.
+- **Manage Subscription & Overview:** `/subscriptions/<subscription_id>` displays comprehensive subscription details:
+  - Primary member details (name, member ID with link to profile, email, profile status)
+  - Signup employee attribution (name, staff ID, role)
+  - Membership plan details, family limits, billing frequency, and agreed snapshot price
+  - Current subscription status badge (`pending`, `active`, `suspended`, `canceled`, `expired`)
+  - Coverage dates, renewal status, and signup commission attribution
+- **Family Roster Management:**
+  - View full household roster including member names, family relationships (`spouse`, `child`, `other`), joined date, left date, and status.
+  - **Add family member:** Enroll active gym members into a family plan roster with relationship attribution and effective joined date.
+  - **Remove family member:** Record member departure with an effective left date. Historical records are strictly preserved. The primary subscription holder cannot be removed.
+- **Family Limit Enforcement:**
+  - Automatically enforces membership plan family-size limits (`max_members`) via existing business logic (`services.family_roster.add_family_member`).
+  - Attempts to add members beyond plan capacity or onto individual plans are rejected with user-facing validation errors (`Plan capacity exceeded on YYYY-MM-DD` or `Roster additions require a family plan`).
+- **Subscription Lifecycle & Status Updates:**
+  - Authorized staff can update subscription statuses following approved state transitions (`pending` → `active`/`canceled`, `active` → `suspended`/`canceled`/`expired`, etc.).
+  - Enforces prerequisite payment verification before activating pending subscriptions.
+  - Cancellation automatically voids unearned pending commissions and disables auto-renewal while preserving access history.
+- **Role-Based Access Control & Security:**
+  - Restricted to Staff and Administrator roles via `@login_required` and `@role_required("admin", "staff")`.
+  - Member portal users (`user` role) are forbidden (403) from accessing staff subscription management.
+  - Unauthenticated visitors are redirected (302) to `/login`.
+  - All form submissions enforce session anti-CSRF validation.
+
+Run focused tests:
+
+```bash
+PYTHONPATH=. .venv/bin/pytest tests/test_subscription_interface.py -v
+```
+
+**Verification Evidence & Screenshots:**
+- Plan selection and enrollment interface: `docs/screenshots/subscription_creation_form.png`
+- Family limit enforcement with capacity error and attribution display: `docs/screenshots/subscription_family_limit_enforcement.png`
+
+
 ## Database-Level Pagination
 
 All four primary database tabs (**Members**, **Subscriptions**, **Billing**, and **Attendance**) feature server-side database-level pagination:

@@ -20,6 +20,7 @@ from services.members import count_members, search_members
 from services.pagination import PER_PAGE, paginate, parse_page_number
 from member_routes import register_member_routes
 from attendance_routes import register_attendance_routes
+from subscription_routes import register_subscription_routes
 from auth_routes import (
     auth_bp,
     get_current_user,
@@ -178,6 +179,7 @@ def create_app(database_path=None):
             # Also check legacy tokens for backwards compatibility
             legacy_member = session.get("_member_csrf")
             legacy_attendance = session.get("_attendance_csrf")
+            legacy_subscription = session.get("_subscription_csrf")
 
             supplied = (
                 request.form.get("csrf_token")
@@ -192,6 +194,8 @@ def create_app(database_path=None):
                 elif legacy_member and hmac.compare_digest(legacy_member, supplied):
                     is_valid = True
                 elif legacy_attendance and hmac.compare_digest(legacy_attendance, supplied):
+                    is_valid = True
+                elif legacy_subscription and hmac.compare_digest(legacy_subscription, supplied):
                     is_valid = True
 
             if not is_valid:
@@ -420,9 +424,10 @@ def create_app(database_path=None):
     application.register_blueprint(admin_bp)
     application.register_blueprint(portal_bp)
 
-    # Attach member and attendance forms
+    # Attach member, attendance, and subscription forms
     register_member_routes(application)
     register_attendance_routes(application)
+    register_subscription_routes(application)
 
     return application
 
