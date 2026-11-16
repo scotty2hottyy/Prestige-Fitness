@@ -20,6 +20,11 @@
   </form>
   {% elif page == "subscriptions" %}
   <p><a class="action-link" href="{{ url_for('subscription_new') }}">Create new subscription</a></p>
+  {% elif page == "billing" %}
+  <div class="form-actions" style="margin-bottom: 1.25rem;">
+    <a class="action-link" href="{{ url_for('invoice_new') }}">Create simulated invoice</a>
+    <a class="action-link" style="background: #27476d;" href="{{ url_for('payment_new') }}">Record simulated payment</a>
+  </div>
   {% endif %}
   <section class="panel" aria-label="{{ title }} records">
     <div class="panel-top">
@@ -32,8 +37,8 @@
     </div>
     {% if rows %}
     <div class="table-scroll"><table>
-      <thead><tr>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}{% if page == "subscriptions" %}<th scope="col">Actions</th>{% endif %}</tr></thead>
-      <tbody>{% for record in rows %}<tr>{% for value in record %}<td>{% if page == "members" and loop.first %}<a href="{{ url_for('member_detail', member_id=value) }}">{{ value }}</a>{% else %}{{ value if value is not none else "—" }}{% endif %}</td>{% endfor %}{% if page == "subscriptions" %}<td><a class="action-link btn-sm" href="{{ url_for('subscription_detail', subscription_id=record[0]) }}">Manage</a></td>{% endif %}</tr>{% endfor %}</tbody>
+      <thead><tr>{% for column in columns %}<th scope="col">{{ column }}</th>{% endfor %}{% if page in ("subscriptions", "billing") %}<th scope="col">Actions</th>{% endif %}</tr></thead>
+      <tbody>{% for record in rows %}<tr>{% for value in record %}<td>{% if page == "members" and loop.first %}<a href="{{ url_for('member_detail', member_id=value) }}">{{ value }}</a>{% elif page == "billing" and loop.index == 7 %}<span class="status-badge status-{{ value }}">{{ value|upper }}</span>{% else %}{{ value if value is not none else "—" }}{% endif %}</td>{% endfor %}{% if page == "subscriptions" %}<td><a class="action-link btn-sm" href="{{ url_for('subscription_detail', subscription_id=record[0]) }}">Manage</a></td>{% elif page == "billing" %}<td><a class="action-link btn-sm" href="{{ url_for('invoice_detail', invoice_id=record[0]) }}">Manage</a></td>{% endif %}</tr>{% endfor %}</tbody>
     </table></div>
     {% elif not error and not notice %}
     <p class="empty">No matching records.</p>

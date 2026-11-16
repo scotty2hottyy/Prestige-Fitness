@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Create Invoice · Prestige Fitness{% endblock %}
+{% block heading %}Create Simulated Invoice{% endblock %}
+{% block subtitle %}Generate a billing period invoice for an active gym subscription{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('billing') }}">← Back to billing directory</a></p>
+
+{% if error %}
+  <div class="error" role="alert">{{ error }}</div>
+{% endif %}
+
+<section class="panel" aria-label="Invoice creation form">
+  <form method="post" action="{{ url_for('invoice_new') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="member-form-grid">
+      <div class="form-field" style="grid-column: 1 / -1;">
+        <label for="subscription_id">Select Subscription *</label>
+        <select id="subscription_id" name="subscription_id" class="form-select" required>
+          <option value="">Select an active subscription</option>
+          {% for s in subscriptions %}
+            <option value="{{ s.subscription_id }}"
+              {% if values.subscription_id|string == s.subscription_id|string %}selected{% endif %}>
+              Subscription #{{ s.subscription_id }} — {{ s.plan_name }} ({{ s.billing_frequency|title }}, ${{ "%.2f"|format(s.agreed_price_cents / 100) }}) — Holder: {{ s.first_name }} {{ s.last_name }} (Member #{{ s.member_id }})
+            </option>
+          {% endfor %}
+        </select>
+        <span class="hint">Invoices can be generated for active or pending subscriptions. Amount is snapshotted from the subscription agreement.</span>
+      </div>
+
+      <div class="form-field">
+        <label for="period_start">Billing Period Start *</label>
+        <input id="period_start" type="date" name="period_start" value="{{ values.period_start }}" required>
+        <span class="hint">First inclusive calendar day of the billing period (1st to 28th).</span>
+      </div>
+
+      <div class="form-field">
+        <label for="period_end">Billing Period End *</label>
+        <input id="period_end" type="date" name="period_end" value="{{ values.period_end }}" required>
+        <span class="hint">Last inclusive day of the period (must span 1 full month or year).</span>
+      </div>
+
+      <div class="form-field">
+        <label for="issued_date">Issued Date *</label>
+        <input id="issued_date" type="date" name="issued_date" value="{{ values.issued_date }}" required>
+        <span class="hint">Date the bill is generated (cannot be after period end).</span>
+      </div>
+
+      <div class="form-field">
+        <label for="due_date">Due Date *</label>
+        <input id="due_date" type="date" name="due_date" value="{{ values.due_date }}" required>
+        <span class="hint">Payment due date (cannot precede issued date).</span>
+      </div>
+    </div>
+
+    <div class="form-actions" style="margin-top: 1.5rem;">
+      <button type="submit">Create invoice</button>
+      <a class="action-link" style="background: #576a84;" href="{{ url_for('billing') }}">Cancel</a>
+    </div>
+
+    <p class="hint" style="margin-top: 1.25rem;">
+      Business rule note: Periods starting on the 1st cover through month-end (or year-end for annual plans). Rerunning for the identical period returns the existing invoice idempotently.
+    </p>
+  </form>
+</section>
+{% endblock %}

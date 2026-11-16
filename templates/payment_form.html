@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+
+{% block title %}Record Payment · Prestige Fitness{% endblock %}
+{% block heading %}Record Simulated Payment{% endblock %}
+{% block subtitle %}Record a simulated full or partial payment against an invoice{% endblock %}
+
+{% block content %}
+<p><a href="{{ url_for('billing') }}">← Back to billing directory</a></p>
+
+{% if error %}
+  <div class="error" role="alert">{{ error }}</div>
+{% endif %}
+
+<section class="panel" aria-label="Payment recording form">
+  <form method="post" action="{{ url_for('payment_new') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+
+    <div class="member-form-grid">
+      <div class="form-field" style="grid-column: 1 / -1;">
+        <label for="invoice_id">Select Open Invoice *</label>
+        <select id="invoice_id" name="invoice_id" class="form-select" required>
+          <option value="">Select an invoice with an outstanding balance</option>
+          {% for inv in open_invoices %}
+            <option value="{{ inv.invoice_id }}"
+              {% if values.invoice_id|string == inv.invoice_id|string %}selected{% endif %}>
+              Invoice #{{ inv.invoice_id }} — {{ inv.first_name }} {{ inv.last_name }} ({{ inv.plan_name }}) — Balance: ${{ "%.2f"|format(inv.balance_cents / 100) }} (Total: ${{ "%.2f"|format(inv.total_cents / 100) }}, Due: {{ inv.due_date }})
+            </option>
+          {% endfor %}
+        </select>
+        {% if not open_invoices %}
+          <span class="hint" style="color: #991b1b;">There are currently no open invoices with an outstanding balance.</span>
+        {% else %}
+          <span class="hint">Lists non-voided invoices with a remaining balance. Selecting an invoice updates balance tracking.</span>
+        {% endif %}
+      </div>
+
+      <div class="form-field">
+        <label for="amount">Payment Amount ($) *</label>
+        <input id="amount" type="text" name="amount" placeholder="e.g. 50.00" value="{{ values.amount }}" required>
+        <span class="hint">Enter payment amount in dollars. Supports full or partial payments. Cannot exceed remaining balance.</span>
+      </div>
+
+      <div class="form-field">
+        <label for="payment_method">Payment Method *</label>
+        <select id="payment_method" name="payment_method" class="form-select" required>
+          <option value="card" {% if values.payment_method == 'card' %}selected{% endif %}>Credit / Debit Card (Simulated)</option>
+          <option value="cash" {% if values.payment_method == 'cash' %}selected{% endif %}>Cash</option>
+          <option value="bank_transfer" {% if values.payment_method == 'bank_transfer' %}selected{% endif %}>Bank Transfer / ACH</option>
+        </select>
+        <span class="hint">Select the payment method used for this transaction.</span>
+      </div>
+
+      <div class="form-field">
+        <label for="recorded_by_staff_id">Recorded By Staff *</label>
+        <select id="recorded_by_staff_id" name="recorded_by_staff_id" class="form-select" required>
+          <option value="">Select staff member</option>
+          {% for s in staff_members %}
+            <option value="{{ s.staff_id }}"
+              {% if values.recorded_by_staff_id|string == s.staff_id|string %}selected{% endif %}>
+              {{ s.first_name }} {{ s.last_name }} ({{ s.role|title }})
+            </option>
+          {% endfor %}
+        </select>
+        <span class="hint">Active staff member responsible for recording this payment.</span>
+      </div>
+
+      <div class="form-field">
+        <label for="payment_result">Payment Result *</label>
+        <select id="payment_result" name="payment_result" class="form-select" required>
+          <option value="success" {% if values.payment_result == 'success' %}selected{% endif %}>Success (Payment Accepted)</option>
+          <option value="failure" {% if values.payment_result == 'failure' %}selected{% endif %}>Failure (Simulated Decline / Failed Attempt)</option>
+        </select>
+        <span class="hint">Failed attempts are recorded in payment history for auditing but do not reduce the invoice balance.</span>
+      </div>
+
+      <div class="form-field">
+        <label for="payment_at">Payment Date *</label>
+        <input id="payment_at" type="date" name="payment_at" value="{{ values.payment_at }}" required>
+        <span class="hint">Date the payment was received.</span>
+      </div>
+
+      <div class="form-field">
+        <label for="transaction_reference">Transaction Reference</label>
+        <input id="transaction_reference" type="text" name="transaction_reference" placeholder="e.g. SIM-REF-10492" value="{{ values.transaction_reference }}">
+        <span class="hint">Optional simulated processor reference code, check number, or receipt code.</span>
+      </div>
+    </div>
+
+    <div style="background: #eff6ff; border-left: 4px solid #2563eb; padding: 0.75rem 1rem; border-radius: 4px; margin-top: 1.25rem;">
+      <p style="margin: 0; color: #1e40af; font-size: 0.9rem;">
+        <strong>Security & Compliance Notice:</strong> Never collect or enter credit card numbers, CVVs, expiration dates, or sensitive cardholder credentials. All payment processing in Prestige Fitness is strictly simulated.
+      </p>
+    </div>
+
+    <div class="form-actions" style="margin-top: 1.5rem;">
+      <button type="submit">Record payment</button>
+      <a class="action-link" style="background: #576a84;" href="{{ url_for('billing') }}">Cancel</a>
+    </div>
+  </form>
+</section>
+{% endblock %}
