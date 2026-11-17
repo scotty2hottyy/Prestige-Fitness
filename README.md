@@ -404,7 +404,7 @@ This creates a **new, local, ignored SQLite file** with 150 members, 4 plans, 8 
 
 The schema remains the same ten approved tables. This is demo data only; service-level billing/check-in enforcement belongs to later issues.
 
-## Five executable grading queries (Issue #10)
+## Five executable grading queries and verified results (Issues #10 & #28)
 
 File: `database/grading_queries.sql`. Exactly five read-only SQL statements:
 
@@ -414,19 +414,25 @@ File: `database/grading_queries.sql`. Exactly five read-only SQL statements:
 4. Collected revenue by plan (successful payments only)
 5. Attendance totals per member, including members with zero visits
 
-The queries use the **fixed October 31, 2026 demo snapshot** to make results reproducible; money is returned as integer cents. First create `database/demo.db` using the Issue #9 generator. From the repository root:
+The queries execute against the **fixed October 31, 2026 demo snapshot** (`database/demo.db`, seed `4402`) to ensure 100% reproducible results; monetary values are returned as integer cents.
+
+To generate the demonstration dataset and run the queries from the repository root:
 
 ```bash
 python -m database.seed_demo --output database/demo.db --seed 4402
 sqlite3 -header -column database/demo.db < database/grading_queries.sql
 ```
 
-If `database/demo.db` already exists, **do not run the seed command again**: the generator refuses to overwrite it. You can run the `sqlite3` command directly, or point the generator and queries at a fresh alternative output filename. If the `sqlite3` command-line program is unavailable, run the SQL statements using Python's built-in `sqlite3` module or an SQLite editor. See [grading query notes](docs/grading-sql-queries.md) for expected counts and verification.
+If `database/demo.db` already exists, **skip the seed command** (the generator refuses to overwrite it). If the `sqlite3` CLI is unavailable, statements execute via Python's `sqlite3` module.
 
-Tests use their own temporary seeded database, not `database/demo.db`:
+Complete documentation, exact SQL statements, sample outcome tables (all 94 active subscriptions, 85 family roster rows, 50 overdue invoices, 4 plan revenue rows, and 150 member attendance records), and business-logic verification are recorded in [docs/grading-sql-queries.md](docs/grading-sql-queries.md).
+
+Run the focused query verification test suite:
 
 ```bash
-python -m unittest discover -s tests -v
+python -m unittest discover -s tests -p 'test_grading_queries.py' -v
+# Or with pytest:
+PYTHONPATH=. .venv/bin/pytest tests/test_grading_queries.py -v
 ```
 
 ## Database integrity and regression verification (Issue #11)
