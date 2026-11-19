@@ -40,11 +40,11 @@ Choose your operating system below. Run commands one at a time and stop if a com
 The setup follows this order:
 
 1. Create and activate a virtual environment, then install dependencies.
-2. Run `database.seed_demo`: it calls the schema initializer, executes [database/schema.sql](database/schema.sql), and populates the ten core tables. **Do not initialize `database/demo.db` separately before seeding.**
-3. Apply authentication migrations to the same database.
-4. Create demonstration login accounts using locally chosen passwords.
+2. Use the submitted, populated `database/demo.db`; it already contains the ten core tables and synthetic records.
+3. The submitted database already has both authentication migrations applied. Rerun the migration command if setting up a different database.
+4. Create local demonstration login accounts using locally chosen passwords.
 
-The deterministic dataset uses seed **4402** and reference date **October 31, 2026**. The generator refuses to overwrite an existing output file or seed the default application database, `database/prestige_fitness.db`. If `database/demo.db` already exists, reuse it only if it is the intended pristine fixture; otherwise use a fresh checkout. Tests and grading instructions below expect that exact path.
+The included deterministic dataset was generated with seed **4402** and reference date **October 31, 2026**. `database/seed_demo.py` is included to regenerate synthetic data when needed. The generator refuses to overwrite an existing output file or seed the default application database, `database/prestige_fitness.db`; use a fresh checkout or a different unused output path. The committed `database/demo.db` is the pristine fixture expected by the grading queries and tests.
 
 ### Windows 10/11 — PowerShell
 
@@ -57,7 +57,6 @@ py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
 $env:PYTHONUTF8 = '1'
-python -m database.seed_demo --output database/demo.db --seed 4402
 python -m database.migrations --db database/demo.db
 python -c "from getpass import getpass; from pathlib import Path; from scripts.create_demo_users import seed_demo_users; seed_demo_users(Path('database/demo.db'), admin_password=getpass('Admin password: '), staff_password=getpass('Staff password: '), user_password=getpass('Member password: '), verbose=False); print('Demo accounts ready.')"
 ```
@@ -83,7 +82,6 @@ cd Prestige-Fitness
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m database.seed_demo --output database/demo.db --seed 4402
 python -m database.migrations --db database/demo.db
 python -c "from getpass import getpass; from pathlib import Path; from scripts.create_demo_users import seed_demo_users; seed_demo_users(Path('database/demo.db'), admin_password=getpass('Admin password: '), staff_password=getpass('Staff password: '), user_password=getpass('Member password: '), verbose=False); print('Demo accounts ready.')"
 ```
@@ -98,7 +96,6 @@ cd Prestige-Fitness
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
-python -m database.seed_demo --output database/demo.db --seed 4402
 python -m database.migrations --db database/demo.db
 python -c "from getpass import getpass; from pathlib import Path; from scripts.create_demo_users import seed_demo_users; seed_demo_users(Path('database/demo.db'), admin_password=getpass('Admin password: '), staff_password=getpass('Staff password: '), user_password=getpass('Member password: '), verbose=False); print('Demo accounts ready.')"
 ```
@@ -210,11 +207,11 @@ Primary/foreign keys, `NOT NULL`, `UNIQUE`, and `CHECK` constraints enforce requ
 | [database/schema.sql](database/schema.sql) | Executable core schema and indexes |
 | [database/connection.py](database/connection.py) | Schema initialization, foreign-key-enabled connections, and transactions |
 | [database/seed_demo.py](database/seed_demo.py) | Deterministic schema creation and synthetic data generation |
-| `database/demo.db` | Generated local demonstration database; ignored by Git |
+| [database/demo.db](database/demo.db) | Populated, migrated synthetic demonstration database included in the submission; contains no user accounts or passwords |
 | [database/migrations.py](database/migrations.py), [database/migrations/](database/migrations/) | Migration runner and authentication/temporary-password SQL |
 | [database/grading_queries.sql](database/grading_queries.sql) | Exactly five required read-only queries |
 
-The pristine seed contains **150 members, 4 plans, 8 staff, 100 subscriptions, 150 roster entries, 300 invoices, 295 payment attempts, 100 commissions, 30 requests, and 1,000 completed visits**. Monetary values are integer cents; dates and timestamps use ISO 8601 text.
+The pristine seed contains **150 members, 4 plans, 8 staff, 100 subscriptions, 150 roster entries, 300 invoices, 295 payment attempts, 100 commissions, 30 requests, and 1,000 completed visits**. Monetary values are integer cents; dates and timestamps use ISO 8601 text. Authentication migrations are applied; `UserAccounts` is intentionally empty until a grader provisions local fictional logins with the password prompts in Section 3.
 
 Detailed references remain in their existing locations:
 
