@@ -3,55 +3,148 @@
 **Group:** Prestige Worldwide  
 **Course:** CSC 4402 — Introduction to Database Management Systems, Fall 2026
 
-A single-location fictional gym membership database project. The planned system supports member records, individual and family subscriptions, simulated billing, employee signup commissions, manager-reviewed member requests, and attendance. See [project scope](docs/scope-and-workflows.md) and [entity specification](docs/entity-attribute-specification.md).
+A single-location fictional gym membership database project built with Flask and SQLite. The application supports member records, individual and family subscriptions, simulated billing, employee signup commissions, manager-reviewed member requests, and attendance. All demonstration data is fictional; payments are simulated. See [project scope](docs/scope-and-workflows.md) and [entity specification](docs/entity-attribute-specification.md).
 
 ## Current status
 
-**Issue #26 (Secure Authentication & Access Control):** Full role-based authentication and session authorization are now active across the Flask application. Unauthenticated visitors are redirected to `/login`. Three distinct account roles (**Admin**, **Staff**, and **User**) enforce strict server-side permissions:
+Role-based authentication and session authorization are active across the Flask application. Unauthenticated visitors are redirected to `/login`. Three account roles (**Admin**, **Staff**, and **User**) define server-side permissions:
+
 - **Admin:** Full access to all staff modules, user account management (`/admin/users`, `/admin/users/new`), and system security settings (`/admin/settings`).
 - **Staff:** Access to member profiles, subscription directory, billing invoices, and attendance workflows. Cannot access admin user management or administrative settings.
-- **User (Member):** Access to self-service member portal (`/portal`), including personal profile, subscriptions, billing history, and visit check-ins. Cross-account data access is strictly prevented.
+- **User (Member):** Access to self-service member portal (`/portal`), including personal profile, subscriptions, billing history, and attendance history. Cross-account data access is restricted to the authenticated member's records.
 
-All state-changing operations are protected by anti-CSRF tokens. Password hashes use Werkzeug `scrypt`. Sessions are signed with persistent secret keys and hardened for HTTPS / Cloudflare Tunnel deployment.
+All state-changing operations are protected by anti-CSRF tokens. Password hashes use Werkzeug `scrypt`. Sessions are signed with persistent secret keys; secure cookies can be enabled for HTTPS deployment.
 
 ## Requirements
 
-- Python 3 and `venv` support, with `pip`
-- Git for cloning
-- Browser to view the local starter page
-- SQLite comes with Python's standard `sqlite3` module; no database server is required.
+- Python **3.11 or newer** is the recommended setup target, with `pip`, `venv`, `sqlite3`, and `hashlib.scrypt` available. The source uses Python 3.10+ syntax; the setup and tests have been verified on Linux with Python 3.11 and 3.14. Other interpreter/platform combinations are not directly verified here.
+- [Git](https://git-scm.com/downloads) for cloning and a web browser for the local application.
+- [Python installers](https://www.python.org/downloads/) for Windows and macOS. On Windows, install the Python launcher (`py`) and enable the installer option to add Python to PATH. On macOS, ensure `python3` selects your installed interpreter.
+- On Linux, install Python, pip, and venv support through your distribution's package manager. Debian/Ubuntu package names are `python3`, `python3-pip`, and `python3-venv`; other distributions may bundle them differently.
+- SQLite is accessed through Python's standard `sqlite3` module; no database server is required. The separate `sqlite3` command-line program is optional, used only to display grading query results.
 
-Check your Python installation with `python3 --version`. Verify dependency compatibility on the environment you use; Python 3.11+ is a reasonable development target, but the project's actual server interpreter has not been verified.
+`requirements.txt` declares `Flask>=3.0,<4.0`; pip installs Flask's dependencies, including Werkzeug. Automated tests use Python's built-in `unittest`, so no separate test package is required. Dependencies are version ranges rather than a lockfile; installed versions can vary.
 
-## Setup (SkyNet Ubuntu shell or other Linux/macOS terminal)
+## Installation and local demonstration
 
-If the project already exists locally, fetch and switch to the GitHub version; do **not** overwrite uncommitted local files.
+Choose the instructions for your operating system. Run commands one at a time, stopping if a command fails. After cloning, run all project commands from the repository root with the virtual environment active. For an existing checkout, skip cloning and preserve any uncommitted work.
 
-For a fresh checkout:
+The seed command **initializes the ten-table schema and populates it** in `database/demo.db`; do not initialize that file separately. Migrations then add authentication tables and the temporary-password field. If `database/demo.db` already exists, skip seeding only if it is the intended demonstration database, or use an unused filename consistently in every seed, migration, account, and launch command. The generator never overwrites an existing file.
 
-```bash
+Account setup prompts for three locally chosen passwords (at least eight characters each); input is hidden and is not included in shell history. Remember these passwords for the `admin`, `staff`, and `member` accounts. There are no public default passwords. Re-running account setup preserves existing credentials and account status.
+
+### Windows 10/11 — PowerShell
+
+Use PowerShell, not Command Prompt or Git Bash, for this section. Check that `py -3 --version` reports a recommended Python version. If you have multiple installations, select one explicitly, for example `py -3.11 -m venv .venv`.
+
+```powershell
+git --version
+py -3 --version
+git clone https://github.com/scotty2hottyy/Prestige-Fitness.git
+cd Prestige-Fitness
+py -3 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+$env:PYTHONUTF8 = '1'
+python -m database.seed_demo --output database/demo.db --seed 4402
+python -m database.migrations --db database/demo.db
+python -c "from getpass import getpass; from pathlib import Path; from scripts.create_demo_users import seed_demo_users; seed_demo_users(Path('database/demo.db'), admin_password=getpass('Admin password: '), staff_password=getpass('Staff password: '), user_password=getpass('Member password: '), verbose=False); print('Demo accounts ready.')"
+python -m flask --app "app:create_app('database/demo.db')" run --host 127.0.0.1 --port 5000
+```
+
+If PowerShell blocks `Activate.ps1`, allow locally generated scripts for the current session, then retry activation before continuing:
+
+```powershell
+Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
+.\.venv\Scripts\Activate.ps1
+```
+
+If an organization policy prevents activation, use `.\.venv\Scripts\python.exe` in place of `python` for all remaining commands and skip `deactivate`; activation is optional when the interpreter path is explicit. `PYTHONUTF8` enables UTF-8 output for migration messages on Windows.
+
+Keep the server terminal running. In a second PowerShell window, open the login page:
+
+```powershell
+Start-Process 'http://127.0.0.1:5000/login'
+```
+
+Stop the server with **Ctrl+C**, then run the tests in the original activated terminal:
+
+```powershell
+python -m unittest discover -s tests -v
+deactivate
+```
+
+### macOS — Terminal (zsh or bash)
+
+```sh
+git --version
+python3 --version
 git clone https://github.com/scotty2hottyy/Prestige-Fitness.git
 cd Prestige-Fitness
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements.txt
+python -m database.seed_demo --output database/demo.db --seed 4402
+python -m database.migrations --db database/demo.db
+python -c "from getpass import getpass; from pathlib import Path; from scripts.create_demo_users import seed_demo_users; seed_demo_users(Path('database/demo.db'), admin_password=getpass('Admin password: '), staff_password=getpass('Staff password: '), user_password=getpass('Member password: '), verbose=False); print('Demo accounts ready.')"
+python -m flask --app "app:create_app('database/demo.db')" run --host 127.0.0.1 --port 5000
 ```
 
-## Run
+Keep the server terminal running. In a second Terminal window, open the login page:
 
-```bash
-python app.py
+```sh
+open 'http://127.0.0.1:5000/login'
 ```
 
-Open `http://127.0.0.1:5000/` **on the same host**. `PRESTIGE_HOST` and `PRESTIGE_PORT` can override host and port (defaults: `127.0.0.1` and `5000`). By default the application only listens on loopback and is not exposed on the LAN.
+Stop the server with **Ctrl+C**, then run the tests in the original activated terminal:
 
-To view the SkyNet-hosted site from your Mac without opening the service to the entire network, use an SSH tunnel from the **Mac terminal**:
-
-```bash
-ssh -L 5000:127.0.0.1:5000 scott@skynetserver
+```sh
+python -m unittest discover -s tests -v
+deactivate
 ```
 
-Then use `http://127.0.0.1:5000/` on the Mac. The SSH hostname must resolve from the Mac; otherwise use the verified SSH host or IP. Stop the server with Ctrl+C.
+### Linux — Terminal (bash)
+
+```sh
+git --version
+python3 --version
+git clone https://github.com/scotty2hottyy/Prestige-Fitness.git
+cd Prestige-Fitness
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m database.seed_demo --output database/demo.db --seed 4402
+python -m database.migrations --db database/demo.db
+python -c "from getpass import getpass; from pathlib import Path; from scripts.create_demo_users import seed_demo_users; seed_demo_users(Path('database/demo.db'), admin_password=getpass('Admin password: '), staff_password=getpass('Staff password: '), user_password=getpass('Member password: '), verbose=False); print('Demo accounts ready.')"
+python -m flask --app "app:create_app('database/demo.db')" run --host 127.0.0.1 --port 5000
+```
+
+Keep the server terminal running. In a second terminal on a Linux desktop, open the login page:
+
+```sh
+xdg-open 'http://127.0.0.1:5000/login'
+```
+
+If `xdg-open` is unavailable, enter the URL manually in a browser on the same computer. A headless terminal has no graphical browser to open.
+
+Stop the server with **Ctrl+C**, then run the tests in the original activated terminal:
+
+```sh
+python -m unittest discover -s tests -v
+deactivate
+```
+
+### Returning to the application and troubleshooting
+
+In a new terminal, enter the repository directory, reactivate `.venv` using your platform's activation command, and repeat the Flask launch command. Do not reseed on every launch. Log in at `/login`: `admin` and `staff` reach the staff overview, and `member` reaches `/portal`.
+
+- **Database selection:** The documented Flask command passes `database/demo.db` to `create_app`. Running `python app.py` instead selects `database/prestige_fitness.db`; there is no database-path environment override. Keep the seed, migration, account, and launch paths consistent.
+- **Missing tables or login accounts:** Complete seeding, migration, and account provisioning in that order. Starting Flask does not initialize or seed a database.
+- **Port already in use:** Change `--port 5000` to an available port such as `--port 5001`, and use the same port in the browser URL. `PRESTIGE_HOST` and `PRESTIGE_PORT` apply only to `python app.py`; the documented Flask CLI uses `--host` and `--port`.
+- **Local HTTP login:** Leave `PRESTIGE_COOKIE_SECURE` unset or set to `0` for this loopback HTTP demo. Set it to `1` only with HTTPS, or browsers will not return the session cookie over HTTP.
+- **Fixed demonstration date:** Seeded data represents October 31, 2026. Live pages use current dates, so historical subscriptions may no longer admit check-ins. The grading queries retain their fixed reference date and reproducible results.
+
+Only the Linux workflow and Python tests were executed directly for this documentation update. Windows PowerShell and macOS commands were reviewed separately but require native-platform verification; graphical browser-opening commands were not exercised in the headless validation environment. See the official [virtual environment documentation](https://docs.python.org/3/library/venv.html) and [Flask CLI documentation](https://flask.palletsprojects.com/en/stable/cli/) for activation and app-factory syntax.
 
 ## Secure Login & Authentication System
 
@@ -79,13 +172,9 @@ The application features a secure, multi-role authentication and authorization a
 
 ### Database Migration
 
-Authentication adds the `UserAccounts` table without modifying the core ten gym schema tables. Apply migrations to any SQLite database:
+Authentication adds `UserAccounts` and the migration tracker `SchemaMigrations` without modifying the core ten gym schema tables. After initializing the core schema, apply pending migrations to the same database used by the application (the command is identical in PowerShell and Unix shells):
 
 ```bash
-# Migrate the application database:
-python -m database.migrations --db database/prestige_fitness.db
-
-# Or migrate the demo database:
 python -m database.migrations --db database/demo.db
 ```
 
@@ -96,21 +185,7 @@ The migration runner is **atomic and safely recoverable**:
 
 ### Demo Account Setup
 
-Initial demonstration accounts for all three roles can be created using the demo account script. **Explicitly supplied passwords are required; public default passwords are never used:**
-
-```bash
-# Using CLI arguments:
-python scripts/create_demo_users.py --db database/demo.db \
-  --admin-password "YourAdminPassword123!" \
-  --staff-password "YourStaffPassword123!" \
-  --user-password "YourMemberPassword123!"
-
-# Or using environment variables:
-DEMO_ADMIN_PASSWORD="YourAdminPassword123!" \
-DEMO_STAFF_PASSWORD="YourStaffPassword123!" \
-DEMO_USER_PASSWORD="YourMemberPassword123!" \
-python scripts/create_demo_users.py --db database/demo.db
-```
+The platform setup commands call `seed_demo_users` from `scripts/create_demo_users.py` with hidden password prompts. The script also accepts `--admin-password`, `--staff-password`, and `--user-password`, or the environment variables below. Prefer the interactive prompts for local setup to keep passwords out of shell history. **Explicitly supplied passwords are required; public default passwords are never used.**
 
 **Demonstration Accounts Overview:**
 
@@ -150,16 +225,27 @@ The application supports administrative temporary password provisioning and mand
    - Migration `database/migrations/002_temporary_passwords.sql` adds the `must_change_password` column with `DEFAULT 0` and `CHECK(must_change_password IN (0, 1))`.
    - All existing accounts, passwords, roles, and gym records are preserved without disruption.
 
-### Security & HTTPS Deployment (Cloudflare Tunnel)
+### Security and provider-independent deployment
 
-1. **Persistent Secret Key:** Set `PRESTIGE_SECRET_KEY` or `SECRET_KEY` in your environment (e.g. systemd service file or `.env`). If unset in local development, a secure keyfile (`.secret_key`, ignored by git) is automatically generated and retained across restarts.
-2. **Session Cookie Hardening:**
-   - `HttpOnly = True` prevents client-side script theft of session cookies.
-   - `SameSite = Lax` protects against cross-site request forgery.
-   - `PRESTIGE_COOKIE_SECURE = 1` enforces the `Secure` flag for HTTPS deployment.
-3. **Cloudflare Tunnel Proxy Headers:** The application is wrapped in Werkzeug's `ProxyFix` middleware (`x_for=1, x_proto=1, x_host=1, x_prefix=1`), properly recognizing client IP and HTTPS termination from Cloudflare Tunnel headers.
-4. **Anti-CSRF Protection:** All state-changing requests (`POST`, `PUT`, `DELETE`, `PATCH`) validate HMAC session CSRF tokens. Form submissions without a valid token are rejected with HTTP 400.
-5. **Open Redirect Defense:** The login redirection parameter (`next`) is validated with `is_safe_redirect_url` to restrict redirects strictly to relative local paths.
+The local Flask server is for development and demonstration. For a hosted deployment, use a production WSGI server compatible with the target operating system and HTTPS termination. WSGI server packages are not included in `requirements.txt`. Configure the WSGI application through `app:create_app` with the intended database path, or use `app:app` for the default `database/prestige_fitness.db`. Provision the schema and accounts explicitly before serving traffic.
+
+1. **Persistent secret key:** Supply a strong, stable `PRESTIGE_SECRET_KEY` (or `SECRET_KEY`) through the process environment or deployment secret store. If unset, local development creates `.secret_key` (ignored by Git) and reuses it when readable. Ensure the directory is writable for persistence; keep the same key across workers. Do not commit keys or passwords. A `.env` file alone is insufficient: `python-dotenv` is not a declared dependency, and `python app.py` does not explicitly load one.
+2. **Session cookies:** `HttpOnly=True` prevents JavaScript from reading the cookie, and `SameSite=Lax` limits cross-site sending. Set `PRESTIGE_COOKIE_SECURE=1` for HTTPS. These settings supplement the application's CSRF validation.
+3. **Trusted proxy boundary:** `ProxyFix` trusts one forwarded value for each of `X-Forwarded-For`, `X-Forwarded-Proto`, `X-Forwarded-Host`, and `X-Forwarded-Prefix`. The deployment must match that trust model: restrict direct backend access and have the trusted proxy overwrite forwarded headers. Do not assume arbitrary incoming headers are trustworthy.
+4. **CSRF protection and redirects:** State-changing requests (`POST`, `PUT`, `DELETE`, `PATCH`) compare supplied tokens to session tokens using constant-time comparison; missing or invalid tokens return HTTP 400. Login `next` redirects are limited to safe relative local paths.
+5. **Database and account protection:** Keep SQLite files and `.secret_key` outside publicly served static files, restrict filesystem access, back up the database, and apply migrations deliberately. This academic demo uses fictional records and simulated payments; review its authorization and operational requirements before considering real data.
+
+For HTTPS deployments, set the cookie flag in the shell that starts the server:
+
+```powershell
+# Windows PowerShell
+$env:PRESTIGE_COOKIE_SECURE = '1'
+```
+
+```sh
+# macOS / Linux
+export PRESTIGE_COOKIE_SECURE=1
+```
 
 ## Member management interface (Issue #22)
 
@@ -170,7 +256,7 @@ On the local Flask server, open `/members`. Staff demonstration workflows now su
 - **View/edit:** `/members/<member_id>` displays a saved profile and links to `/members/<member_id>/edit`. Server-side validation uses `services.members.update_member`; duplicate emails, invalid dates, missing names and oversized input produce errors without changing the original record.
 - **Deactivate:** An explicit confirmation and POST to `/members/<member_id>/deactivate` soft-deactivates an account. Existing subscriptions, billing records and history remain intact. Inactive profiles can still be viewed, but the demo form does not edit or reactivate them.
 
-All form submissions use validated field allowlists, server-side domain checks, and an app-session anti-CSRF token. On app restart, the ephemeral local-demo session key changes and existing forms must be reloaded. Every database connection is closed, database queries use the existing parameterized member service, and GET does not create or seed a database. Unknown member IDs return 404; missing database setup returns 503.
+All form submissions use validated field allowlists, server-side domain checks, and an app-session anti-CSRF token. The signing key persists across restarts when the configured environment key or local keyfile is retained. Reload forms after a session expires or the key changes. Every database connection is closed, database queries use the existing parameterized member service, and GET does not create or seed a database. Unknown member IDs return 404; missing database setup returns 503.
 
 **Authentication & Authorization:** All member management endpoints require an authenticated session and are restricted to Staff and Administrator accounts via server-side role-based access control. All state-changing form submissions validate session anti-CSRF tokens. Physical deletion is intentionally unsupported; the approved lifecycle uses deactivation instead.
 
@@ -213,7 +299,7 @@ Staff and administrators can manage subscriptions and household family rosters v
 Run focused tests:
 
 ```bash
-PYTHONPATH=. .venv/bin/pytest tests/test_subscription_interface.py -v
+python -m unittest discover -s tests -p 'test_subscription_interface.py' -v
 ```
 
 **Verification Evidence & Screenshots:**
@@ -259,7 +345,7 @@ Staff and administrators can manage billing invoices, balances, and simulated pa
 Run focused tests:
 
 ```bash
-PYTHONPATH=. .venv/bin/pytest tests/test_billing_interface.py -v
+python -m unittest discover -s tests -p 'test_billing_interface.py' -v
 ```
 
 **Verification Evidence & Screenshots:**
@@ -290,7 +376,7 @@ Staff, administrators, and gym members can manage operational reports, self-serv
   - Staff and administrators can view and manage all member-submitted change requests.
   - Filter by status (`all`, `pending`, `approved`, `rejected`) with database-level pagination (50 records per page).
   - Detailed request review page displaying primary member profile links, subscription details, plan comparisons, and household capacity validation (alerts if household roster exceeds destination plan capacity).
-  - **Manager Authorization Enforcement:** Only active staff with the `manager` role are authorized to review and decide change requests; front-desk staff attempts are rejected with HTTP 400.
+  - **Manager Attribution Validation:** The review service requires the selected reviewer to be active staff with the `manager` role; selecting a front-desk reviewer returns HTTP 400. The current route accepts that reviewer ID from the form, so this validation does not itself establish that the signed-in account is the selected manager.
   - **Automated Lifecycle Processing:**
     - Approving an upgrade or downgrade schedules `pending_plan_id` and `pending_plan_effective_date = next_billing_date`.
     - Approving a cancellation disables `auto_renew = 0` while preserving paid-through gym access.
@@ -303,7 +389,7 @@ Staff, administrators, and gym members can manage operational reports, self-serv
 Run focused tests:
 
 ```bash
-PYTHONPATH=. .venv/bin/pytest tests/test_admin_reports_and_portal.py -v
+python -m unittest discover -s tests -p 'test_admin_reports_and_portal.py' -v
 ```
 
 **Verification Evidence & Screenshots:**
@@ -327,7 +413,7 @@ All four primary database tabs (**Members**, **Subscriptions**, **Billing**, and
 
 ## Shared staff interface shell (Issue #21)
 
-Launch with `python app.py`, then open the local Flask site. Five read-only pages share an accessible responsive layout, navigation, data tables, and validation messages:
+Launch with the platform-specific Flask command above, then log in as `admin` or `staff`. Five primary sections share an accessible responsive layout, navigation, data tables, and validation messages:
 
 | Page | URL | Current functionality |
 |---|---|---|
@@ -337,11 +423,11 @@ Launch with `python app.py`, then open the local Flask site. Five read-only page
 | Billing | `/billing` | Invoice totals, successful paid amounts and outstanding balances; paginated at 50 records per page |
 | Attendance | `/attendance` | Member check-in, check-out, visit history, and member directory; paginated at 50 records per page |
 
-**Database source:** The web application reads `database/prestige_fitness.db` by default or a selected path passed to `create_app(database_path=...)` for tests. It **never seeds, resets, or initializes** a database through GET requests. If no initialized database exists, the UI displays a setup notice or useful database error without writing data. For a disposable demo database in a standalone local Python launcher, construct `create_app(database_path="database/demo.db")` after generating the demo with the documented seed command; no setting or environment override is implied for `python app.py`.
+**Database source:** The web application reads `database/prestige_fitness.db` by default or a selected path passed to `create_app(database_path=...)`. The setup commands explicitly select `database/demo.db`. The application **never seeds, resets, or initializes** a database through GET requests; complete the setup before logging in.
 
 Member search is the existing parameterized `services.members.search_members` operation, with a 100-character server-side limit, escaped output, and a maximum of 50 results. Page queries are fixed SQL with no user-interpolated table names, WHERE clauses or sort keys. No user-provided card/bank details are accepted or stored.
 
-**Scope boundary:** These GET pages are **not authenticated** and must be used only for the local fictional database demo; do not expose the starter app publicly or connect it to actual member records. Member CRUD, subscription/family editing, payment entry, check-in forms and role-specific navigation belong to later issues. All POST requests to these read-only pages return 405. The five pages are a common shell, not five completed transactional interfaces.
+**Access and workflows:** These sections require authentication and Staff or Admin permissions. Their forms support member registration and editing, subscription/family management, simulated payments, and attendance as described above. The User role accesses its own data through the separate member portal.
 
 Focused tests:
 
@@ -351,12 +437,10 @@ python -m unittest discover -s tests -p 'test_staff_layout.py' -v
 
 ## Test
 
-With the virtual environment active, run the full test suite (211 automated tests):
+From the repository root with the virtual environment active, **first create the pristine `database/demo.db` using the setup above**, then run the full suite. Pagination integration tests read that exact file and fail when it is missing, even if the application uses a different database. This command and all focused `unittest` commands below work in PowerShell, bash, and zsh:
 
 ```bash
 python -m unittest discover -s tests -v
-# Or with pytest:
-pytest
 ```
 
 Run focused authentication and security test suites:
@@ -372,23 +456,20 @@ python -m unittest discover -s tests -p 'test_role_restrictions.py' -v
 python -m unittest discover -s tests -p 'test_member_isolation.py' -v
 ```
 
-Tests cover the Flask placeholder page/CSS, schema constraints and connection/reset/index utilities. Schema tests use in-memory SQLite; connection tests use temporary isolated files. Neither modifies the real gym database.
+Tests cover authentication, role restrictions, member isolation, temporary passwords, application interfaces, business services, pagination, schema constraints, migrations, deterministic seed data, grading queries, and database integrity. Most tests use in-memory or temporary SQLite databases. Pagination tests read `database/demo.db`, and a grading test compares it with the pristine seed fixture. Run tests before changing demo records through the UI, or seed a fresh checkout for verification. Authentication migrations and demonstration login accounts do not change the core seed records. Tests do not modify the local application or demo database.
 
-To initialize an empty local database from the repository root:
+## Database initialization and lifecycle
+
+For an **empty application database** rather than the populated demonstration, run this from the repository root (PowerShell, bash, or zsh). This alternative is not a prerequisite for the demo workflow:
 
 ```bash
-python -c 'from database.connection import initialize_database; db=initialize_database(); print("Initialized database"); db.close()'
+python -c "from database.connection import initialize_database; db=initialize_database(); db.close()"
+python -m database.migrations --db database/prestige_fitness.db
 ```
 
 The initializer **rejects databases that already contain tables**. It never overwrites existing records. All application connections should use `database.connection.connect_database()`, which enables SQLite foreign-key enforcement on every connection. `transaction(db)` commits successful writes and rolls back on errors; avoid `executescript()` inside the transaction context.
 
-A **destructive reset is only for an explicitly named, non-default development/test database**; the helper requires `confirm=True`, validates the ten-table schema and refuses to reset `database/prestige_fitness.db`. For example:
-
-```bash
-python -c 'from database.connection import reset_database; db=reset_database("/tmp/prestige_test.db", confirm=True); db.close()'
-```
-
-The specified test database must already exist and have exactly the ten expected tables. Reset **deletes all data in it**. Do not use the reset helper on real gym data. SQL-level constraints do not enforce business rules such as family capacity, commission earning, payment overages or manager approval; those remain for service implementation.
+A **destructive reset is only for an explicitly named, non-default development/test database**. The `reset_database(path, confirm=True)` helper requires an existing healthy database containing exactly the ten approved tables and refuses the default application database. It also refuses databases with authentication/migration tables. Reset **deletes all data in the selected database**; creating a fresh demo under an unused filename is the supported way to repeat the setup above. SQL constraints are supplemented by the business services for family capacity, commission earning, payment overages, and manager review validation.
 
 ## Reproducible synthetic demonstration data (Issue #9)
 
@@ -402,7 +483,7 @@ This creates a **new, local, ignored SQLite file** with 150 members, 4 plans, 8 
 
 **Safety:** The generator refuses to overwrite an existing output file or the default application database `database/prestige_fitness.db`. If `database/demo.db` already exists, provide a different unused output filename. No live data is touched. To test repeatability, the automated suite creates separate temporary databases and compares their logical contents.
 
-The schema remains the same ten approved tables. This is demo data only; service-level billing/check-in enforcement belongs to later issues.
+The generator creates the ten approved core tables. Authentication migrations add their own tables afterward. Billing and check-in rules are implemented by the services documented below; the seed snapshot does not automatically advance with the current date.
 
 ## Five executable grading queries and verified results (Issues #10 & #28)
 
@@ -416,14 +497,27 @@ File: `database/grading_queries.sql`. Exactly five read-only SQL statements:
 
 The queries execute against the **fixed October 31, 2026 demo snapshot** (`database/demo.db`, seed `4402`) to ensure 100% reproducible results; monetary values are returned as integer cents.
 
-To generate the demonstration dataset and run the queries from the repository root:
+Generate the demonstration dataset using the platform setup above, or run the following once if the file does not exist:
 
 ```bash
 python -m database.seed_demo --output database/demo.db --seed 4402
-sqlite3 -header -column database/demo.db < database/grading_queries.sql
 ```
 
-If `database/demo.db` already exists, **skip the seed command** (the generator refuses to overwrite it). If the `sqlite3` CLI is unavailable, statements execute via Python's `sqlite3` module.
+If `database/demo.db` already exists, **skip the seed command** (the generator refuses to overwrite it). To display the results with the optional SQLite CLI, use the command for your shell. Read-only mode prevents creating a database accidentally when the path is wrong.
+
+Windows PowerShell:
+
+```powershell
+sqlite3 -readonly -header -column database/demo.db '.read database/grading_queries.sql'
+```
+
+macOS / Linux:
+
+```sh
+sqlite3 -readonly -header -column database/demo.db < database/grading_queries.sql
+```
+
+PowerShell does not support Unix input redirection with `<`; `.read` is a SQLite CLI command. If the CLI is unavailable, the focused Python test command below executes and verifies all five queries using the built-in `sqlite3` module, without installing extra packages.
 
 Complete documentation, exact SQL statements, sample outcome tables (all 94 active subscriptions, 85 family roster rows, 50 overdue invoices, 4 plan revenue rows, and 150 member attendance records), and business-logic verification are recorded in [docs/grading-sql-queries.md](docs/grading-sql-queries.md).
 
@@ -431,16 +525,13 @@ Run the focused query verification test suite:
 
 ```bash
 python -m unittest discover -s tests -p 'test_grading_queries.py' -v
-# Or with pytest:
-PYTHONPATH=. .venv/bin/pytest tests/test_grading_queries.py -v
 ```
 
 ## Database integrity and regression verification (Issue #11)
 
-Run the complete isolated test suite from the repository root:
+Run the complete test suite from the repository root with the virtual environment active and the pristine `database/demo.db` prepared as described in [Test](#test):
 
 ```bash
-source .venv/bin/activate
 python -m unittest discover -s tests -v
 ```
 
@@ -464,7 +555,7 @@ python -m unittest discover -s tests -p 'test_database_regression.py' -v
 
 Emails are lowercased/trimmed and unique case-insensitively, including across deactivated members. Birthdates must be real `YYYY-MM-DD` dates no later than the current UTC date. SQL values are parameterized. All write operations use the Issue #8 transaction helper and require a connection returned by `database.connection.connect_database`.
 
-**Authorization boundary:** These functions are a storage layer, not secure user-facing APIs. Future Flask routes must enforce the approved staff/member role rules: members can update their own contact details, and staff can maintain profiles. Do not expose this service as an unrestricted web endpoint. This issue does **not** implement member deletion, subscriptions, authentication, or UI.
+**Authorization boundary:** These functions are a storage layer. The member management routes restrict profile maintenance to Staff/Admin accounts, and the portal limits contact edits to the authenticated member's record. Direct service calls do not establish a login identity. Physical member deletion is unsupported.
 
 Run the focused tests (they use temporary databases only):
 
@@ -484,7 +575,7 @@ python -m unittest discover -s tests -p 'test_members.py' -v
 - Copies monthly/annual plan price and commission amount into immutable historical signup records. Subsequent plan catalog updates do not change these existing amounts.
 - A fixed end date requires auto-renewal off. Without a fixed end, enrollment can be open-ended.
 
-`update_lifecycle(db, id, status=..., end_date=..., auto_renew=...)` permits validated status transitions: pending→active/canceled, active→suspended/canceled/expired, suspended→active/canceled/expired; canceled/expired are terminal. **Activation requires at least one recorded successful payment**. Ending or canceling cannot erase invoice or payment history, and turning off auto-renewal alone does not revoke paid-through access. This method does not change plans, approved request handling, invoice dates, paid-through accounting or eligibility; those belong to later issues.
+`update_lifecycle(db, id, status=..., end_date=..., auto_renew=...)` permits validated status transitions: pending→active/canceled, active→suspended/canceled/expired, suspended→active/canceled/expired; canceled/expired are terminal. **Activation requires at least one recorded successful payment**. Ending or canceling cannot erase invoice or payment history, and turning off auto-renewal alone does not revoke paid-through access. Plan changes, request review, invoice generation, and eligibility checks use the separate services below. Automatic paid-through accounting remains an unresolved policy.
 
 `get_subscription` and `get_roster` provide lookup for existing subscriptions. Service consumers must enforce approved staff/manager permissions before calling any writes.
 
@@ -504,7 +595,7 @@ python -m unittest discover -s tests -p 'test_subscriptions.py' -v
 
 The primary account holder **cannot be removed** through roster operations, counts toward family plan capacity, and cannot be re-added as a dependent. The service counts future-dated members when validating capacity, permits a new enrollment only after the previous inclusive leave date, validates dates, and rolls back failed edits. An individual subscription does not accept additional members.
 
-**Authorization and eligibility boundary:** These are database services intended for staff-managed roster changes. Future routes must enforce the approved roles. `roster_on_date` establishes *roster membership only*, not entry permission: subscription status, paid-through coverage and 7-day overdue grace must be checked by the later eligibility service. No current service bypasses overdue access restrictions.
+**Authorization and eligibility boundary:** Subscription routes restrict roster changes to Staff/Admin accounts. `roster_on_date` establishes *roster membership only*, not entry permission: `services.attendance.checkin_eligibility` separately checks subscription status, paid-through coverage, and the seven-day overdue grace period.
 
 Run focused isolated tests:
 
@@ -536,7 +627,7 @@ python -m unittest discover -s tests -p 'test_billing.py' -v
 - `get_payment(db, payment_id)` retrieves an individual attempt.
 - `payment_history(db, invoice_id)` returns all successful and unsuccessful attempts chronologically. References, if provided, must be unique, short opaque identifiers; duplicate references are rejected rather than recording a second attempt.
 
-No card numbers, bank account details, CVVs, credentials, or real payment processor requests are accepted or stored. Only the simulated method label is stored. This is **not** a live payment integration. Operations use database transactions; history is not edited or deleted. The subsequent commission issue handles earning the signup commission after first successful payment; paid-through accounting, subscription activation, role authorization and the web UI are not changed by this issue.
+No card numbers, bank account details, CVVs, credentials, or real payment processor requests are accepted or stored. Only the simulated method label is stored. This is **not** a live payment integration. Operations use database transactions; history is not edited or deleted. The payment service earns the signup commission on the first successful payment as described below. Billing routes provide the Staff/Admin interface; recording a payment does not automatically advance paid-through coverage or activate the subscription.
 
 Run isolated tests:
 
@@ -552,7 +643,7 @@ The `services/commissions.py` helper `get_commission(db, subscription_id)` retri
 
 **Canceled signup policy:** Canceling a subscription **before any successful payment** changes an unearned `pending` commission to `voided`. A canceled signup that has already earned its commission **keeps** the commission `earned` (or `paid`) forever, as approved. Disabling automatic renewal by itself does **not** void the commission. Previously failed payment attempts remain in history. If a canceled account later pays an existing outstanding invoice, that payment is still recorded but its **voided signup commission is not revived**. Neither member deactivation nor later plan-price/rate changes overwrite the historical commission. This implementation makes no payroll transfer and does not implement refunds, payouts, paid-through accounting, or subscription access.
 
-Future Flask routes still need to enforce staff/manager visibility; front-desk staff cannot view management commission reports. The helper routines are internal database operations; calling them directly is not a permission boundary.
+The reports interface currently permits both Staff and Admin accounts to view commission reports; it does not impose a separate manager-only restriction. The helper routines are internal database operations; calling them directly is not a permission boundary.
 
 Focused verification:
 
@@ -570,7 +661,7 @@ python -m unittest discover -s tests -p 'test_commissions.py' -v
 
 Only **one pending request** per subscription is permitted; a duplicate or conflicting request (e.g. simultaneous upgrade and cancellation) is rejected transactionally. Further requests are blocked when a prior approved plan change is already scheduled, when the subscription is canceled/expired, or when cancellation requests would disable renewal that is already off. Family dependents and unrelated members cannot submit requests for a primary holder. Submitting a request **never changes plan, pricing, status, renewal, access or commission state**.
 
-**Scope:** Actual manager review, approval/rejection writes, review audit fields and applying a change to the subscription are reserved for **Issue #19**. The tests read example approved/rejected records but do not expose any member-facing approval operation. Future web routes must enforce role/identity selection; this is not production authentication.
+**Scope:** Review, approval/rejection writes, review audit fields, and scheduled subscription changes are implemented in `services.membership_reviews` below. The member portal enforces the requesting member's identity; staff request routes handle review. Members have no approval operation.
 
 Run isolated tests:
 
@@ -587,7 +678,7 @@ python -m unittest discover -s tests -p 'test_membership_requests.py' -v
 
 **Cancellation approval** sets `auto_renew=0` but does not immediately change `subscription_status`, `paid_through_date`, existing payment debt or commission state; already-paid access is not revoked solely for cancellation. This intentionally differs from immediate terminal status cancellation, which is a separate lifecycle operation. Future renewal billing must respect `auto_renew`.
 
-**Role boundary:** These functions validate staff role and ID in the database, but are not an authentication system. Future Flask routes must enforce simulated login identity/roles before passing a staff ID. Full payment, access eligibility, and renewal schedulers remain outside this issue.
+**Role boundary:** These functions validate the supplied staff role and ID in the database; the Flask request routes enforce Staff/Admin login. As noted in the request interface section, reviewer attribution is form-selected and is not bound to the signed-in staff ID. Payment recording and access eligibility use separate services. Automatic renewal scheduling is not implemented.
 
 Run focused tests:
 
@@ -605,7 +696,7 @@ Admission requires an active member profile; membership in the subscription's pr
 
 **Outstanding policy decision:** The design does not specify never-paid initial signup access or when `paid_through_date` advances after partial/full payment. To avoid inventing access entitlement, this service requires **an explicit valid paid-through date**, even within invoice grace, and never automatically modifies it. This conservative behavior requires owner approval or a later revision before a complete end-user workflow is claimed. This service also does not automatically transition subscription status to active after payment.
 
-Check-in and check-out require an active recording employee, use database transactions, and reject duplicate open visits, reverse timestamps or repeated checkout. Historical attendance is retained when a member deactivates. Staff roles and member identity still require enforcement by future Flask routes, not production authentication.
+Check-in and check-out require an active recording employee, use database transactions, and reject duplicate open visits, reverse timestamps or repeated checkout. Historical attendance is retained when a member deactivates. Attendance routes enforce Staff/Admin login; the member portal restricts attendance history to the authenticated member.
 
 Run isolated tests:
 
@@ -616,10 +707,11 @@ python -m unittest discover -s tests -p 'test_attendance.py' -v
 ## Repository layout
 
 ```text
-app.py                     Flask app factory and placeholder / route
-requirements.txt           Minimal Flask dependency
-templates/index.html       Placeholder homepage
-static/style.css           Minimal styling
+app.py                     Flask app factory, authentication hooks and staff overview
+*_routes.py                Authentication, staff, admin, reports and member portal routes
+requirements.txt           Flask dependency range
+templates/                 Staff workflows, authentication and member portal templates
+static/style.css           Shared responsive application styling
 services/__init__.py       Business service package
 services/members.py        Member-profile CRUD and logical deactivation
 services/subscriptions.py  Subscription signup, roster, commission and lifecycle
@@ -630,11 +722,16 @@ services/commissions.py    Signup commission earning and cancellation handling
 services/membership_requests.py Primary-holder change request submission/history
 services/membership_reviews.py  Manager review and scheduled plan changes
 services/attendance.py        Check-in eligibility and attendance history
+services/auth.py            Account creation, password hashing and authentication
+services/pagination.py      Shared pagination calculations
 database/schema.sql         10-table SQLite schema and lookup indexes
 database/connection.py      Connection, transaction, init and safe reset helpers
 database/seed_demo.py       Reproducible synthetic-data generator
+database/migrations.py      Atomic authentication migration runner
+database/migrations/        Authentication and temporary-password SQL migrations
 database/grading_queries.sql Five executable grading SQL statements
 database/.gitkeep          Directory reserved for local SQLite file
+scripts/create_demo_users.py Explicit demonstration account provisioning
 tests/test_app.py          Flask smoke tests
 tests/test_schema.py       SQLite schema constraint tests
 tests/test_connection.py   SQLite lifecycle, FK and index tests
@@ -654,7 +751,7 @@ docs/                      Project requirements, ER and schema documentation
 scripts/setup-milestones.sh Milestone helper script
 ```
 
-The local SQLite database will eventually live in `database/` and is ignored by Git during development; the final populated demonstration database will be packaged for submission separately.
+Local SQLite files live in `database/` and are ignored by Git during development; the final populated demonstration database must be packaged for submission separately.
 
 ## Collaboration
 
@@ -662,4 +759,4 @@ GitHub is the source of truth. Issues stay unassigned until a team member choose
 
 ## Submission
 
-The assignment requires a PDF report and code ZIP containing the database, application, tests, and instructions. Later issues will produce those artifacts. The assignment file has an inconsistent year on its deadline; confirm the due date with the instructor.
+The assignment requires a PDF report and code ZIP containing the populated demonstration database, application, tests, and instructions. Preserve the approved ten-table core schema, reproducible synthetic dataset, and exactly five SQL verification queries and their documented results. See the [ER diagram](docs/er-diagram.md), [relational schema](docs/relational-schema.md), [business rules](docs/billing-eligibility-commission-rules.md), and [SQL verification report](docs/grading-sql-queries.md). Exclude local environments, secret keys, and real credentials from submission artifacts. The assignment file has an inconsistent year on its deadline; confirm the due date with the instructor.
